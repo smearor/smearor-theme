@@ -1,0 +1,33 @@
+[package]
+name = "smearor-theme"
+description = "Live theme control for GTK4/libadwaita applications: color schemes, named-color overrides and theme names over a single CSS provider"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+readme = "../../README.md"
+repository.workspace = true
+homepage.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+adwaita = ["dep:libadwaita"]
+
+[dependencies]
+glib.workspace = true
+gtk4.workspace = true
+libadwaita = { workspace = true, optional = true }
+smearor-commons-color.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[[example]]
+name = "theme_demo"
+required-features = ["adwaita"]
+
+[dev-dependencies]
+libadwaita.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,41 @@
+<node>
+  <interface name="io.smearor.Style1">
+    <annotation name="org.gtk.GDBus.DocString"
+      value="Theme control for a smearor-integrated application. Methods and properties mirror the ThemeControl's Rust API; all changes - D-Bus or app-side - emit PropertiesChanged after a 200ms settle window."/>
+    <method name="SetColorScheme">
+      <arg name="value" type="s" direction="in"/>
+    </method>
+    <method name="GetColorScheme">
+      <arg name="value" type="s" direction="out"/>
+    </method>
+    <method name="SetThemeName">
+      <arg name="value" type="s" direction="in"/>
+    </method>
+    <method name="GetThemeName">
+      <arg name="value" type="s" direction="out"/>
+    </method>
+    <method name="SetNamedColors">
+      <arg name="value" type="a{ss}" direction="in"/>
+    </method>
+    <method name="GetNamedColors">
+      <arg name="value" type="a{ss}" direction="out"/>
+    </method>
+    <method name="SetNamedColor">
+      <arg name="name" type="s" direction="in"/>
+      <arg name="color" type="s" direction="in"/>
+    </method>
+    <method name="UnsetNamedColor">
+      <arg name="name" type="s" direction="in"/>
+    </method>
+    <method name="ClearNamedColors"/>
+    <property name="ColorScheme" type="s" access="readwrite">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
+    </property>
+    <property name="ThemeName" type="s" access="readwrite">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
+    </property>
+    <property name="NamedColors" type="a{ss}" access="readwrite">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
+    </property>
+  </interface>
+</node>

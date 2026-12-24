@@ -1,0 +1,366 @@
+use crate::theme::imp::theme_control::ThemeControlImpl;
+use crate::theme::scheme::ThemeScheme;
+use glib::{Object, Variant};
+use gtk4::gdk::Display;
+use gtk4::subclass::prelude::*;
+use gtk4::{STYLE_PROVIDER_PRIORITY_USER, Settings, style_context_add_provider_for_display};
+use smearor_commons_color::Color;
+use std::collections::BTreeMap;
+use std::str::FromStr;
+use thiserror::Error;
+use tracing::warn;
+
+/// Errors reported by [`ThemeControl`].
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum ThemeError {
+    /// The color string is not a CSS color GTK understands.
+    #[error("invalid CSS color: {0}")]
+    InvalidColor(String),
+
+    /// The named-color identifier contains characters GTK forbids.
+    #[error("invalid named color: {0}")]
+    InvalidName(String),
+
+    /// The color scheme string is none of the known schemes.
+    #[error("invalid color scheme: {0}")]
+    InvalidScheme(String),
+}
+
+glib::wrapper! {
+    /// Live theme control: named-color overrides, color scheme and theme
+    /// name applied through a single `USER`-priority `Gtk.CssProvider`.
+    ///
+    /// Named colors are kept in a map; every change rebuilds one
+    /// `@define-color` block and reloads the provider, so re-definitions
+    /// re-resolve all declarations referencing the variables across the
+    /// whole application. The provider is installed lazily on the first
+    /// override (or explicitly via [`Self::install`]) and stays for the
+    /// control's lifetime.
+    ///
+    /// State lives in GObject properties - `color-scheme`, `theme-name`
+    /// and `named-colors` - so `notify` consumers (the
+    /// `io.smearor.Style1` D-Bus service) observe every change.
+    pub struct ThemeControl(ObjectSubclass<ThemeControlImpl>);
+}
+
+impl ThemeControl {
+    /// A control without display attachment; named-color changes install
+    /// the provider on the default display when first needed.
+    pub fn new() -> Self {
+        Object::new()
+    }
+
+    /// Installs the provider on `display` eagerly; otherwise the first
+    /// named-color change installs it on the default display.
+    pub fn install(&self, display: &Display) {
+        if self.imp().installed.replace(true) {
+            return;
+        }
+        style_context_add_provider_for_display(display, &self.imp().ensure_provider(), STYLE_PROVIDER_PRIORITY_USER);
+    }
+
+    /// Pushes `scheme` to the style manager or settings; the property's
+    /// application side effect, split out for the pspec setter.
+    pub(crate) fn apply_color_scheme(&self, scheme: ThemeScheme) {
+        #[cfg(feature = "adwaita")]
+        if let Some(display) = Display::default() {
+            libadwaita::StyleManager::for_display(&display).set_color_scheme(scheme.into());
+        }
+        #[cfg(not(feature = "adwaita"))]
+        if let Some(settings) = Settings::default() {
+            settings.set_gtk_interface_color_scheme(scheme.into());
+        }
+    }
+
+    /// Pushes `name` to `gtk-theme-name`; the property's application
+    /// side effect, split out for the pspec setter.
+    pub(crate) fn apply_theme_name(&self, name: Option<&str>) {
+        if let Some(settings) = Settings::default() {
+            settings.set_gtk_theme_name(name);
+        }
+    }
+
+    /// Adds or replaces a named-color override. `color` must parse as a
+    /// CSS color (`rgba(...)`, `#rrggbb`, named web colors); it is stored
+    /// in canonical `#rrggbb(aa)` form, so `NamedColors` reads back the
+    /// same normalized spelling `io.smearor.Surface1` uses.
+    pub fn set_named_color(&self, name: &str, color: &str) -> Result<(), ThemeError> {
+        let color = Self::validated_color(color)?;
+        let mut map = self.named_colors();
+        if !Self::valid_name(name) {
+            return Err(ThemeError::InvalidName(name.to_string()));
+        }
+        map.insert(name.to_string(), color);
+        self.imp().replace_named_colors(map);
+        Ok(())
+    }
+
+    /// Replaces the whole override map atomically - the `NamedColors`
+    /// properties-set path. All entries are validated first; a single
+    /// invalid name or color rejects the whole map.
+    pub fn set_named_colors(&self, named_colors: BTreeMap<String, String>) -> Result<(), ThemeError> {
+        let mut normalized = BTreeMap::new();
+        for (name, color) in named_colors {
+            if !Self::valid_name(&name) {
+                return Err(ThemeError::InvalidName(name));
+            }
+            normalized.insert(name, Self::validated_color(&color)?);
+        }
+        self.imp().replace_named_colors(normalized);
+        Ok(())
+    }
+
+    /// `Properties.Set` entry point: unpacks the `a{ss}` variant and
+    /// applies it; malformed payloads are logged and ignored because a
+    /// pspec setter cannot return an error.
+    pub(crate) fn apply_named_colors_variant(&self, variant: &Variant) {
+        match variant.get::<BTreeMap<String, String>>() {
+            Some(map) => {
+                if let Err(error) = self.set_named_colors(map) {
+                    warn!(%error, "named-colors: ignoring invalid override map");
+                }
+            }
+            None => warn!("named-colors: ignoring payload that is not `a{{ss}}`"),
+        }
+    }
+
+    /// Drops a single override; unknown names are ignored.
+    pub fn unset_named_color(&self, name: &str) {
+        let mut map = self.named_colors();
+        if map.remove(name).is_some() {
+            self.imp().replace_named_colors(map);
+        }
+    }
+
+    /// Drops all overrides, reverting every named color to the theme's.
+    pub fn clear_named_colors(&self) {
+        self.imp().replace_named_colors(BTreeMap::new());
+    }
+
+    /// The current overrides (name → normalized CSS color value).
+    pub fn named_colors(&self) -> BTreeMap<String, String> {
+        self.imp().named_colors.borrow().clone()
+    }
+
+    /// The emitted block: `@define-color` for themes referencing named
+    /// colors, plus a `:root` custom property (`name` with `_` as `-`) for
+    /// modern libadwaita, which consumes `var(--window-fg-color)` style
+    /// variables - its own `:root` declaration does not re-resolve a
+    /// `@define-color` redefinition from another provider.
+    pub fn css(&self) -> String {
+        self.imp()
+            .named_colors
+            .borrow()
+            .iter()
+            .flat_map(|(name, color)| {
+                [
+                    format!("@define-color {name} {color};"),
+                    format!(":root {{ --{}: {color}; }}", name.replace('_', "-")),
+                ]
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// Validates `color` through the `io.smearor.*` color vocabulary
+    /// (hex, `rgb()`/`rgba()`, `hsl()`/`hsla()`, named colors) and
+    /// returns its canonical hex form.
+    fn validated_color(color: &str) -> Result<String, ThemeError> {
+        Color::<f64>::from_str(color)
+            .map(|color| color.to_string())
+            .map_err(|_| ThemeError::InvalidColor(color.to_string()))
+    }
+
+    /// Named colors accept the identifier shape GTK uses: letters, digits,
+    /// `-` and `_`, not starting with a digit.
+    fn valid_name(name: &str) -> bool {
+        !name.is_empty()
+            && name
+                .chars()
+                .enumerate()
+                .all(|(index, c)| c.is_ascii_alphabetic() || c == '-' || c == '_' || (index > 0 && c.is_ascii_digit()))
+    }
+}
+
+impl Default for ThemeControl {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gtk4::CssProvider;
+    use gtk4::gdk::RGBA;
+    // `libadwaita::prelude` re-exports the gtk4 prelude, so this import is
+    // redundant under the `adwaita` feature but required without it.
+    #[allow(unused_imports)]
+    use gtk4::prelude::*;
+    #[cfg(feature = "adwaita")]
+    use libadwaita::prelude::*;
+    use std::str::FromStr;
+
+    #[test]
+    fn named_colors_emit_define_color_block() {
+        let control = ThemeControl::new();
+        control.set_named_color("window_bg_color", "#202020").unwrap();
+        control.set_named_color("accent_color", "rgb(60,120,255)").unwrap();
+        let css = control.css();
+        assert!(css.contains("@define-color accent_color #3c78ff;"), "{css}");
+        assert!(css.contains("@define-color window_bg_color #202020;"), "{css}");
+        assert!(css.contains(":root { --accent-color: #3c78ff; }"), "{css}");
+        assert!(css.contains(":root { --window-bg-color: #202020; }"), "{css}");
+    }
+
+    #[test]
+    fn invalid_values_are_rejected() {
+        let control = ThemeControl::new();
+        assert!(matches!(control.set_named_color("bad name", "#fff"), Err(ThemeError::InvalidName(_))));
+        assert!(matches!(control.set_named_color("1st", "#fff"), Err(ThemeError::InvalidName(_))));
+        assert!(matches!(control.set_named_color("ok_color", "not-a-color"), Err(ThemeError::InvalidColor(_))));
+        assert!(control.named_colors().is_empty());
+    }
+
+    #[test]
+    fn set_named_colors_replaces_the_whole_map() {
+        let control = ThemeControl::new();
+        control.set_named_color("window_bg_color", "#202020").unwrap();
+        control
+            .set_named_colors(BTreeMap::from([("accent_color".to_string(), "#ff0000".to_string())]))
+            .unwrap();
+        assert_eq!(control.named_colors(), BTreeMap::from([("accent_color".to_string(), "#ff0000".to_string())]));
+        control.set_named_colors(BTreeMap::new()).unwrap();
+        assert!(control.named_colors().is_empty());
+    }
+
+    #[test]
+    fn unset_and_clear_drop_overrides() {
+        let control = ThemeControl::new();
+        control.set_named_color("window_bg_color", "#202020").unwrap();
+        control.set_named_color("accent_color", "#ffffff").unwrap();
+        control.unset_named_color("accent_color");
+        assert_eq!(control.named_colors().len(), 1);
+        control.clear_named_colors();
+        assert!(control.named_colors().is_empty());
+        assert_eq!(control.css(), "");
+    }
+
+    #[test]
+    fn scheme_parse_via_trait() {
+        assert_eq!(ThemeScheme::from_str("prefer-dark"), Ok(ThemeScheme::PreferDark));
+    }
+
+    /// All checks needing a GTK display - consolidated because GTK pins
+    /// the initializing thread and every `#[test]` runs on its own
+    /// thread.
+    #[test]
+    fn gtk_behaviors() {
+        if gtk4::init().is_err() {
+            return;
+        }
+        generated_css_parses_without_errors();
+        user_provider_redefines_theme_named_color();
+        #[cfg(feature = "adwaita")]
+        user_provider_recolors_real_adwaita();
+    }
+
+    fn generated_css_parses_without_errors() {
+        let control = ThemeControl::new();
+        control.set_named_color("window_bg_color", "rgba(32,32,32,0.5)").unwrap();
+        let provider = CssProvider::new();
+        let errors = std::rc::Rc::new(std::cell::Cell::new(0u32));
+        let count = errors.clone();
+        provider.connect_parsing_error(move |_, _, _| count.set(count.get() + 1));
+        provider.load_from_string(&control.css());
+        assert_eq!(errors.get(), 0, "{}", control.css());
+    }
+
+    /// The core assumption behind `SetNamedColor`: a `@define-color` in a
+    /// `USER`-priority provider must win the named-color lookup for
+    /// declarations living in another (lower-priority) provider's
+    /// stylesheet. `StyleContext::lookup_color` resolves through the same
+    /// cascade - if it still returns the theme color after the override,
+    /// the whole mechanism does nothing.
+    #[allow(deprecated)] // lookup_color/style_context are the ground truth here
+    fn user_provider_redefines_theme_named_color() {
+        let Some(display) = Display::default() else {
+            return;
+        };
+        let theme = CssProvider::new();
+        // Mirrors NewsFlash's recoloring provider: chained definitions
+        // (`card -> window`) and a `mix()` expression like the theme uses.
+        theme.load_from_string(
+            "@define-color probe_color #0000ff; \
+             @define-color probe_chained @probe_color; \
+             box.probe { color: @probe_color; background-color: @probe_chained; }",
+        );
+        gtk4::style_context_add_provider_for_display(&display, &theme, gtk4::STYLE_PROVIDER_PRIORITY_THEME + 2);
+
+        let probe = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        probe.add_css_class("probe");
+        let window = gtk4::Window::new();
+        window.set_child(Some(&probe));
+        window.present();
+        let context = gtk4::glib::MainContext::default();
+        while context.pending() {
+            context.iteration(false);
+        }
+
+        assert_eq!(probe.style_context().lookup_color("probe_color"), Some(RGBA::new(0.0, 0.0, 1.0, 1.0)));
+        assert_eq!(probe.style_context().color(), RGBA::new(0.0, 0.0, 1.0, 1.0), "declaration baseline");
+
+        let control = ThemeControl::new();
+        control.install(&display);
+        control.set_named_color("probe_color", "#ff0000").unwrap();
+        while context.pending() {
+            context.iteration(false);
+        }
+        let lookup_after = probe.style_context().lookup_color("probe_color");
+        let chained_after = probe.style_context().lookup_color("probe_chained");
+        let declared_after = probe.style_context().color();
+
+        window.close();
+        gtk4::style_context_remove_provider_for_display(&display, &theme);
+        assert_eq!(lookup_after, Some(RGBA::new(1.0, 0.0, 0.0, 1.0)), "USER @define-color did not win the cascade");
+        assert_eq!(chained_after, Some(RGBA::new(1.0, 0.0, 0.0, 1.0)), "chained @define-color did not re-resolve");
+        assert_eq!(declared_after, RGBA::new(1.0, 0.0, 0.0, 1.0), "theme declaration did not re-resolve the override");
+    }
+
+    /// Same as [`user_provider_redefines_theme_named_color`] but against the
+    /// real libadwaita stylesheet: Adwaita defines `window_fg_color` and
+    /// references it in its own declarations - a USER override must recolor
+    /// a label's computed `color`.
+    #[cfg(feature = "adwaita")]
+    #[allow(deprecated)] // lookup_color/style_context are the ground truth here
+    fn user_provider_recolors_real_adwaita() {
+        let Some(display) = Display::default() else {
+            return;
+        };
+        // Instantiating the style manager registers the adwaita stylesheet.
+        let _style_manager = libadwaita::StyleManager::for_display(&display);
+        let label = gtk4::Label::new(Some("probe"));
+        let window = libadwaita::Window::new();
+        window.set_content(Some(&label));
+        window.present();
+        let context = gtk4::glib::MainContext::default();
+        while context.pending() {
+            context.iteration(false);
+        }
+
+        let before = label.style_context().color();
+        assert_ne!(before, RGBA::new(1.0, 0.0, 0.0, 1.0), "test precondition: text must not already be red");
+
+        let control = ThemeControl::new();
+        control.install(&display);
+        control.set_named_color("window_fg_color", "#ff0000").unwrap();
+        while context.pending() {
+            context.iteration(false);
+        }
+        let after = label.style_context().color();
+        let lookup = label.style_context().lookup_color("window_fg_color");
+        window.close();
+        assert_eq!(lookup, Some(RGBA::new(1.0, 0.0, 0.0, 1.0)), "USER @define-color did not win the cascade");
+        assert_eq!(after, RGBA::new(1.0, 0.0, 0.0, 1.0), "var(--window-fg-color) consumers did not see the override");
+    }
+}

@@ -1,9 +1,12 @@
 # D-Bus interface `io.smearor.Style1`
 
-Live theme control driven by [`ThemeControl`](src/theme/theme.rs) from the
-`smearor-theme` crate — color scheme, theme name and per-name color
-overrides via a `USER`-priority `GtkCssProvider`. Implemented by the host
-application.
+Live theme control driven by
+[`ThemeControl`](crates/theme/src/theme/theme.rs) from the
+`smearor-theme` crate — color scheme, theme name and named-color
+overrides via a `USER`-priority `GtkCssProvider`. Served by the
+`smearor-theme-dbus` crate
+([`StyleService`](crates/dbus/src/service.rs)) on the host application's
+own D-Bus connection.
 
 | | |
 |---|---|
@@ -15,25 +18,57 @@ application.
 
 | Method | Signature | Description |
 |---|---|---|
-| `SetColorScheme` | `(s scheme) → ()` | `default`, `prefer-light`, `prefer-dark`, `force-light`, `force-dark`. Maps to `AdwStyleManager` (or `gtk-application-prefer-dark-theme` without libadwaita). |
-| `GetColorScheme` | `() → (s scheme)` | Currently applied scheme, same vocabulary. |
+| `SetColorScheme` | `(s scheme) → ()` | `default`, `prefer-light`, `prefer-dark`, `force-light`, `force-dark`. Maps to `AdwStyleManager` (or `gtk-interface-color-scheme` without libadwaita). |
+| `GetColorScheme` | `() → (s scheme)` | Currently requested scheme, same vocabulary. |
 | `SetThemeName` | `(s name) → ()` | `GtkSettings:gtk-theme-name`; empty string resets. Mostly moot under libadwaita (`Adwaita-empty` is pinned). |
-| `GetThemeName` | `() → (s name)` | The theme name GTK currently resolves. |
-| `SetNamedColor` | `(s name, s color) → ()` | Named-color override; `color` must parse via `RGBA::parse` (`rgba(…)`, `#rrggbb`, web color names). See [NAMED_COLORS.md](NAMED_COLORS.md). |
+| `GetThemeName` | `() → (s name)` | The requested theme name, `''` when unset. |
+| `SetNamedColors` | `(a{ss} colors) → ()` | Replaces the whole override map atomically. |
+| `GetNamedColors` | `() → (a{ss} colors)` | Map of active overrides: name → normalized hex color. |
+| `SetNamedColor` | `(s name, s color) → ()` | Add or replace one named-color override; `color` must parse in the `io.smearor.*` vocabulary (`#rrggbb[aa]`, `rgb()`/`rgba()`, `hsl()`/`hsla()`, named colors). See [NAMED_COLORS.md](NAMED_COLORS.md). |
 | `UnsetNamedColor` | `(s name) → ()` | Drop one override; unknown names are ignored. |
 | `ClearNamedColors` | `() → ()` | Drop all overrides, reverting to theme colors. |
 
+Every `Set<Name>`/`Get<Name>` pair mirrors
+`org.freedesktop.DBus.Properties.Set`/`Get` on the equally-named
+property; `SetNamedColor`, `UnsetNamedColor` and `ClearNamedColors` are
+the targeted convenience calls for single-entry map edits.
+
 ## Properties
+
+All `ThemeControl` state is exposed as read-write properties. Color
+values travel as strings - they accept the `io.smearor.*` vocabulary on
+write and read back as canonical hex strings.
 
 | Property | Type | Access | Description |
 |---|---|---|---|
-| `ColorScheme` | `s` | read | `default` / `prefer-light` / `prefer-dark` / `force-light` / `force-dark`. |
-| `ThemeName` | `s` | read | Resolved GTK theme name (`Adwaita-empty` under libadwaita). |
-| `NamedColors` | `a{ss}` | read | Map of active overrides: name → CSS color string. |
+| `ColorScheme` | `s` | readwrite | `default` / `prefer-light` / `prefer-dark` / `force-light` / `force-dark`. |
+| `ThemeName` | `s` | readwrite | Requested `gtk-theme-name`; `''` = unset. |
+| `NamedColors` | `a{ss}` | readwrite | `name -> CSS color` overrides; setting replaces the whole map. |
 
 ## Signals
 
-None — properties are read-only pulls; no `PropertiesChanged` is emitted.
+`org.freedesktop.DBus.Properties.PropertiesChanged` carries every
+property changed inside a 200 ms settle window - named-color bursts,
+D-Bus writes and application-side changes alike collapse into a single
+emission once the values settle. All properties declare
+`org.freedesktop.DBus.Property.EmitsChangedSignal=true`, so clients may
+rely on the push notification instead of polling.
+
+## Environment variables
+
+The process manager passes the spawn-time configuration via
+`IO_SMEAROR_STYLE_*` environment variables - one per property, named
+after the D-Bus property below the `IO_SMEAROR_STYLE` prefix
+(`smearor_theme_dbus::ENV_PREFIX`).
+`EnvironmentOverrides::from_env().apply(&control)` applies them all
+through the property setters; unparsable values are skipped with a
+warning.
+
+| Variable | Format |
+|---|---|
+| `IO_SMEAROR_STYLE_COLOR_SCHEME` | `default`/`prefer-light`/`prefer-dark`/`force-light`/`force-dark` |
+| `IO_SMEAROR_STYLE_THEME_NAME` | theme name; empty resets |
+| `IO_SMEAROR_STYLE_NAMED_COLORS` | `name=color;name2=color2`; empty clears |
 
 ## Mechanism
 
@@ -43,8 +78,8 @@ For every name it emits **both** forms, because modern libadwaita
 consumes colors as CSS custom properties:
 
 ```css
-@define-color window_fg_color rgb(255,0,0);  /* @name consumers */
-:root { --window-fg-color: rgb(255,0,0); }   /* var(--…) consumers */
+@define-color window_fg_color #ff0000;  /* @name consumers */
+:root { --window-fg-color: #ff0000; }   /* var(--…) consumers */
 ```
 
 (`_` in the name becomes `-` in the variable.) The `@define-color` alone
@@ -81,6 +116,10 @@ gdbus call --session --dest $DEST --object-path $OBJ \
 # Inspect active overrides:
 gdbus call --session --dest $DEST --object-path $OBJ \
     --method org.freedesktop.DBus.Properties.Get io.smearor.Style1 NamedColors
+
+# Replace the whole map at once:
+gdbus call --session --dest $DEST --object-path $OBJ \
+    --method org.freedesktop.DBus.Properties.Set io.smearor.Style1 NamedColors "<{'accent_color': '#dc0073'}>"
 
 # Reset everything:
 gdbus call --session --dest $DEST --object-path $OBJ \

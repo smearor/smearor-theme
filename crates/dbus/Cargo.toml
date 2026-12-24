@@ -1,0 +1,24 @@
+[package]
+name = "smearor-theme-dbus"
+description = "The io.smearor.Style1 D-Bus service driving a smearor-theme ThemeControl"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+readme = "../../README.md"
+repository.workspace = true
+homepage.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+glib.workspace = true
+gtk4.workspace = true
+smearor-theme.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+libadwaita.workspace = true
+
+[lints]
+workspace = true

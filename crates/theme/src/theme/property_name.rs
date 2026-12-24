@@ -1,0 +1,20 @@
+//! GObject property names of [`ThemeControl`](crate::ThemeControl), in
+//! kebab-case.
+//!
+//! Shared by the `ParamSpec` registration in `imp`, the public setters
+//! routing through `set_property`, `connect_notify_local` subscriptions
+//! and the `smearor-theme-dbus` property mapping - one canonical name
+//! per property instead of string literals spread across the code.
+
+/// `color-scheme` (enum `ThemeScheme`) - the requested scheme applied to
+/// the display's style manager or settings.
+pub const COLOR_SCHEME: &str = "color-scheme";
+
+/// `theme-name` (nullable string) - the requested `gtk-theme-name`;
+/// `None` keeps the GTK default theme.
+pub const THEME_NAME: &str = "theme-name";
+
+/// `named-colors` (variant `a{ss}`) - `name -> CSS color` overrides
+/// emitted as `@define-color` and `:root` rules by the control's
+/// provider.
+pub const NAMED_COLORS: &str = "named-colors";
