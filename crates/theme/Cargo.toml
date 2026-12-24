@@ -12,13 +12,14 @@ rust-version.workspace = true
 
 [features]
 default = []
-adwaita = ["dep:libadwaita"]
+adwaita = ["dep:libadwaita", "smearor-theme-model/adwaita"]
 
 [dependencies]
 glib.workspace = true
 gtk4.workspace = true
 libadwaita = { workspace = true, optional = true }
 smearor-commons-color.workspace = true
+smearor-theme-model.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 

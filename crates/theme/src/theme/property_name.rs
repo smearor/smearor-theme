@@ -6,7 +6,7 @@
 //! and the `smearor-theme-dbus` property mapping - one canonical name
 //! per property instead of string literals spread across the code.
 
-/// `color-scheme` (enum `ThemeScheme`) - the requested scheme applied to
+/// `color-scheme` (enum `ColorScheme`) - the requested scheme applied to
 /// the display's style manager or settings.
 pub const COLOR_SCHEME: &str = "color-scheme";
 

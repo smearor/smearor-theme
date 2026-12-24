@@ -1,10 +1,13 @@
 use crate::theme::imp::theme_control::ThemeControlImpl;
-use crate::theme::scheme::ThemeScheme;
-use glib::{Object, Variant};
+use glib::Object;
+use glib::Variant;
+use gtk4::STYLE_PROVIDER_PRIORITY_USER;
+use gtk4::Settings;
 use gtk4::gdk::Display;
+use gtk4::style_context_add_provider_for_display;
 use gtk4::subclass::prelude::*;
-use gtk4::{STYLE_PROVIDER_PRIORITY_USER, Settings, style_context_add_provider_for_display};
 use smearor_commons_color::Color;
+use smearor_theme_model::ColorScheme;
 use std::collections::BTreeMap;
 use std::str::FromStr;
 use thiserror::Error;
@@ -61,7 +64,7 @@ impl ThemeControl {
 
     /// Pushes `scheme` to the style manager or settings; the property's
     /// application side effect, split out for the pspec setter.
-    pub(crate) fn apply_color_scheme(&self, scheme: ThemeScheme) {
+    pub(crate) fn apply_color_scheme(&self, scheme: ColorScheme) {
         #[cfg(feature = "adwaita")]
         if let Some(display) = Display::default() {
             libadwaita::StyleManager::for_display(&display).set_color_scheme(scheme.into());
@@ -248,7 +251,7 @@ mod tests {
 
     #[test]
     fn scheme_parse_via_trait() {
-        assert_eq!(ThemeScheme::from_str("prefer-dark"), Ok(ThemeScheme::PreferDark));
+        assert_eq!(ColorScheme::from_str("prefer-dark"), Ok(ColorScheme::PreferDark));
     }
 
     /// All checks needing a GTK display - consolidated because GTK pins

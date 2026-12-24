@@ -2,8 +2,10 @@ use crate::unknown_property::UnknownProperty;
 use glib::Variant;
 use glib::prelude::*;
 use smearor_theme::ThemeControl;
-use smearor_theme::ThemeScheme;
 use smearor_theme::theme::property_name;
+use smearor_theme_model::ColorScheme;
+use smearor_theme_model::NamedColors;
+use smearor_theme_model::env;
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
@@ -49,14 +51,14 @@ impl StyleProperty {
     }
 
     /// Environment variable the process manager injects for this
-    /// property at spawn - the D-Bus name in `SCREAMING_SNAKE_CASE`
-    /// below the `ENV_PREFIX` namespace (`IO_SMEAROR_STYLE_COLOR_SCHEME`,
-    /// `IO_SMEAROR_STYLE_THEME_NAME`, `IO_SMEAROR_STYLE_NAMED_COLORS`).
+    /// property at spawn - the shared `smearor_theme_model::env` names
+    /// (`IO_SMEAROR_STYLE_COLOR_SCHEME`, `IO_SMEAROR_STYLE_THEME_NAME`,
+    /// `IO_SMEAROR_STYLE_NAMED_COLORS`).
     pub(crate) fn env_name(&self) -> &'static str {
         match self {
-            Self::ColorScheme => "IO_SMEAROR_STYLE_COLOR_SCHEME",
-            Self::ThemeName => "IO_SMEAROR_STYLE_THEME_NAME",
-            Self::NamedColors => "IO_SMEAROR_STYLE_NAMED_COLORS",
+            Self::ColorScheme => env::IO_SMEAROR_STYLE_COLOR_SCHEME,
+            Self::ThemeName => env::IO_SMEAROR_STYLE_THEME_NAME,
+            Self::NamedColors => env::IO_SMEAROR_STYLE_NAMED_COLORS,
         }
     }
 
@@ -67,7 +69,7 @@ impl StyleProperty {
     /// an empty value clears all overrides.
     pub(crate) fn parse_env(&self, raw: &str) -> Option<Variant> {
         Some(match self {
-            Self::ColorScheme => ThemeScheme::from_str(raw).ok()?.to_string().to_variant(),
+            Self::ColorScheme => ColorScheme::from_str(raw).ok()?.to_string().to_variant(),
             Self::ThemeName => raw.to_variant(),
             Self::NamedColors => parse_env_named_colors(raw)?.to_variant(),
         })
@@ -95,7 +97,7 @@ impl StyleProperty {
     pub(crate) fn set(&self, control: &ThemeControl, value: &Variant) -> bool {
         match self {
             Self::ColorScheme => value.get::<String>().is_some_and(|v| {
-                let Ok(scheme) = v.parse::<ThemeScheme>() else {
+                let Ok(scheme) = v.parse::<ColorScheme>() else {
                     return false;
                 };
                 control.set_color_scheme(scheme);
@@ -110,18 +112,10 @@ impl StyleProperty {
     }
 }
 
-/// `name=color;name2=color2` - each pair carries a `=` separator; an
+/// `name=color;name2=color2` - the shared [`NamedColors`] env codec; an
 /// empty string parses to the empty map (clears all overrides).
 fn parse_env_named_colors(raw: &str) -> Option<BTreeMap<String, String>> {
-    let mut map = BTreeMap::new();
-    for pair in raw.split(';') {
-        if pair.is_empty() {
-            continue;
-        }
-        let (name, color) = pair.split_once('=')?;
-        map.insert(name.to_string(), color.to_string());
-    }
-    Some(map)
+    NamedColors::from_str(raw).ok().map(NamedColors::into_map)
 }
 
 impl FromStr for StyleProperty {

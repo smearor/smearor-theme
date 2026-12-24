@@ -1,5 +1,4 @@
 use crate::theme::property_name;
-use crate::theme::scheme::ThemeScheme;
 use crate::theme::theme::ThemeControl;
 use glib::ParamSpec;
 use glib::ParamSpecVariant;
@@ -11,6 +10,7 @@ use gtk4::CssProvider;
 use gtk4::gdk::Display;
 use gtk4::prelude::*;
 use gtk4::subclass::prelude::*;
+use smearor_theme_model::ColorScheme;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -31,10 +31,10 @@ const NAMED_COLORS_TY: &str = "a{ss}";
 #[derive(Debug, Default, Properties)]
 #[properties(wrapper_type = ThemeControl)]
 pub struct ThemeControlImpl {
-    /// The requested color scheme - `ThemeScheme::Default` until the
+    /// The requested color scheme - `ColorScheme::Default` until the
     /// control is told otherwise.
-    #[property(get, set = Self::set_color_scheme, explicit_notify, builder(ThemeScheme::Default))]
-    pub color_scheme: Cell<ThemeScheme>,
+    #[property(get, set = Self::set_color_scheme, explicit_notify, builder(ColorScheme::Default))]
+    pub color_scheme: Cell<ColorScheme>,
 
     /// The requested theme name; `None` keeps the GTK default theme.
     #[property(get, set = Self::set_theme_name, nullable, explicit_notify)]
@@ -96,7 +96,7 @@ impl ObjectImpl for ThemeControlImpl {
 impl ThemeControlImpl {
     /// Stores `scheme` and pushes it to the display's `AdwStyleManager`
     /// (adwaita feature) or `gtk-interface-color-scheme`.
-    fn set_color_scheme(&self, scheme: ThemeScheme) {
+    fn set_color_scheme(&self, scheme: ColorScheme) {
         if self.color_scheme.replace(scheme) == scheme {
             return;
         }

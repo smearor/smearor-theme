@@ -23,11 +23,12 @@
 //! ```
 
 use glib::Propagation;
+use gtk4::Button;
 use gtk4::Justification;
 use gtk4::Label;
+use gtk4::Orientation;
 use gtk4::gdk::Display;
 use gtk4::prelude::*;
-use gtk4::{Button, Orientation};
 use libadwaita as adw;
 use libadwaita::Application;
 use libadwaita::ApplicationWindow;

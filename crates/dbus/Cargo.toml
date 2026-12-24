@@ -13,6 +13,7 @@ rust-version.workspace = true
 [dependencies]
 glib.workspace = true
 gtk4.workspace = true
+smearor-theme-model.workspace = true
 smearor-theme.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

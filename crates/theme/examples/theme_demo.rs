@@ -17,9 +17,11 @@
 //! cargo run -p smearor-theme --features adwaita --example theme_demo
 //! ```
 
+use gtk4::Align;
 use gtk4::Box;
 use gtk4::Button;
 use gtk4::DropDown;
+use gtk4::Expression;
 use gtk4::FlowBox;
 use gtk4::Label;
 use gtk4::Orientation;
@@ -29,7 +31,6 @@ use gtk4::Switch;
 use gtk4::ToggleButton;
 use gtk4::gdk::Display;
 use gtk4::prelude::*;
-use gtk4::{Align, Expression};
 use libadwaita as adw;
 use libadwaita::Application;
 use libadwaita::ApplicationWindow;
@@ -40,7 +41,7 @@ use smearor_commons_color::Color;
 use smearor_commons_color::PaletteDefinition;
 use smearor_commons_color::SMEAROR;
 use smearor_theme::ThemeControl;
-use smearor_theme::ThemeScheme;
+use smearor_theme_model::ColorScheme;
 use std::str::FromStr;
 
 fn main() -> glib::ExitCode {
@@ -80,12 +81,12 @@ fn build_ui(application: &Application) {
     // `force-light` visibly flips the window; `prefer-light` stays dark.
     let scheme_label = Label::builder().label("Color scheme").halign(Align::Start).build();
     column.append(&scheme_label);
-    let schemes: Vec<ThemeScheme> = [
-        ThemeScheme::Default,
-        ThemeScheme::PreferLight,
-        ThemeScheme::PreferDark,
-        ThemeScheme::ForceLight,
-        ThemeScheme::ForceDark,
+    let schemes: Vec<ColorScheme> = [
+        ColorScheme::Default,
+        ColorScheme::PreferLight,
+        ColorScheme::PreferDark,
+        ColorScheme::ForceLight,
+        ColorScheme::ForceDark,
     ]
     .to_vec();
     let scheme_names: Vec<String> = schemes.iter().map(ToString::to_string).collect();

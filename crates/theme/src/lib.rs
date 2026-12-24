@@ -19,6 +19,5 @@
 
 pub mod theme;
 
-pub use crate::theme::scheme::ThemeScheme;
 pub use crate::theme::theme::ThemeControl;
 pub use crate::theme::theme::ThemeError;
