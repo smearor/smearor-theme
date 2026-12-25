@@ -1,0 +1,15 @@
+//! The `io.smearor.Style1` D-Bus property names.
+//!
+//! One canonical name per property of the interface: the serving side
+//! (`smearor-theme-dbus`) maps them to `ParamSpec`s, proxy callers
+//! (process manager, `gdbus`) address them by these literals. Sharing
+//! the names prevents drift between server and clients.
+
+/// `ColorScheme` (s) - [`crate::ColorScheme`]'s `Display` form.
+pub const COLOR_SCHEME: &str = "ColorScheme";
+
+/// `ThemeName` (s) - the requested `gtk-theme-name`.
+pub const THEME_NAME: &str = "ThemeName";
+
+/// `NamedColors` (a{ss}) - `name -> CSS color` overrides.
+pub const NAMED_COLORS: &str = "NamedColors";

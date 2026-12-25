@@ -6,6 +6,7 @@ use smearor_theme::theme::property_name;
 use smearor_theme_model::ColorScheme;
 use smearor_theme_model::NamedColors;
 use smearor_theme_model::env;
+use smearor_theme_model::property;
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
@@ -33,9 +34,9 @@ impl StyleProperty {
     /// The D-Bus property name declared in the interface XML.
     pub(crate) fn dbus_name(&self) -> &'static str {
         match self {
-            Self::ColorScheme => "ColorScheme",
-            Self::ThemeName => "ThemeName",
-            Self::NamedColors => "NamedColors",
+            Self::ColorScheme => property::COLOR_SCHEME,
+            Self::ThemeName => property::THEME_NAME,
+            Self::NamedColors => property::NAMED_COLORS,
         }
     }
 
