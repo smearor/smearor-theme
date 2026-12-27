@@ -5,6 +5,7 @@ use glib::Variant;
 use glib::prelude::*;
 use smearor_commons_contract::DBusPropertyName;
 use smearor_commons_contract::PspecName;
+use smearor_commons_daemon::glib_forward::Contract;
 use smearor_commons_daemon::glib_forward::GlibContract;
 use smearor_theme::ThemeControl;
 use smearor_theme::theme::property_name;
@@ -118,7 +119,7 @@ fn parse_env_named_colors(raw: &str) -> Option<BTreeMap<String, String>> {
     NamedColors::from_str(raw).ok().map(NamedColors::into_map)
 }
 
-impl GlibContract<ThemeControl> for StyleProperty {
+impl Contract for StyleProperty {
     const INTERFACE_NAME: &'static str = INTERFACE_NAME;
     const OBJECT_PATH: &'static str = OBJECT_PATH;
     const ALL: &'static [Self] = Self::ALL;
@@ -127,11 +128,14 @@ impl GlibContract<ThemeControl> for StyleProperty {
         self.dbus_name()
     }
 
-    fn variant(&self, source: &ThemeControl) -> Variant {
-        self.variant(source)
-    }
     fn pspec_name(&self) -> PspecName<'static> {
         self.pspec_name()
+    }
+}
+
+impl GlibContract<ThemeControl> for StyleProperty {
+    fn variant(&self, source: &ThemeControl) -> Variant {
+        self.variant(source)
     }
 }
 
