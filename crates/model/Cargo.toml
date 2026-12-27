@@ -14,6 +14,8 @@ readme = "../../README.md"
 # schema / transport
 async-graphql = ["dep:async-graphql"]
 schemars = ["dep:schemars"]
+zbus = ["dep:zbus", "dep:smearor-commons-dbus", "smearor-commons-contract/zbus"]
+
 # ui / backend
 adwaita = ["dep:libadwaita", "gtk4"]
 glib = ["dep:glib"]
@@ -27,6 +29,9 @@ libadwaita = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 serde.workspace = true
 thiserror.workspace = true
+zbus = { workspace = true, optional = true }
+smearor-commons-contract = { git = "https://github.com/smearor/smearor-commons.git" }
+smearor-commons-dbus = { git = "https://github.com/smearor/smearor-commons.git", optional = true }
 
 [dev-dependencies]
 serde_json.workspace = true

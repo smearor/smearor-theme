@@ -1,6 +1,10 @@
+use crate::names::INTERFACE_NAME;
+use crate::names::OBJECT_PATH;
 use crate::unknown_property::UnknownProperty;
 use glib::Variant;
 use glib::prelude::*;
+use smearor_commons_contract::DBusPropertyName;
+use smearor_commons_daemon::glib_forward::GlibContract;
 use smearor_theme::ThemeControl;
 use smearor_theme::theme::property_name;
 use smearor_theme_model::ColorScheme;
@@ -32,7 +36,7 @@ impl StyleProperty {
     pub(crate) const ALL: &'static [Self] = &[Self::ColorScheme, Self::ThemeName, Self::NamedColors];
 
     /// The D-Bus property name declared in the interface XML.
-    pub(crate) fn dbus_name(&self) -> &'static str {
+    pub(crate) fn dbus_name(&self) -> DBusPropertyName<'static> {
         match self {
             Self::ColorScheme => property::COLOR_SCHEME,
             Self::ThemeName => property::THEME_NAME,
@@ -117,6 +121,23 @@ impl StyleProperty {
 /// empty string parses to the empty map (clears all overrides).
 fn parse_env_named_colors(raw: &str) -> Option<BTreeMap<String, String>> {
     NamedColors::from_str(raw).ok().map(NamedColors::into_map)
+}
+
+impl GlibContract<ThemeControl> for StyleProperty {
+    const INTERFACE_NAME: &'static str = INTERFACE_NAME;
+    const OBJECT_PATH: &'static str = OBJECT_PATH;
+
+    fn dbus_name(&self) -> DBusPropertyName<'static> {
+        self.dbus_name()
+    }
+
+    fn variant(&self, source: &ThemeControl) -> Variant {
+        self.variant(source)
+    }
+
+    fn from_pspec_name(name: &str) -> Option<Self> {
+        Self::from_pspec_name(name)
+    }
 }
 
 impl FromStr for StyleProperty {

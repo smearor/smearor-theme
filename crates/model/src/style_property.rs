@@ -4,6 +4,10 @@ use crate::NamedColors;
 use crate::property;
 use serde::Deserialize;
 use serde::Serialize;
+use smearor_commons_contract::DBusProperty;
+use smearor_commons_contract::DBusPropertyName;
+#[cfg(feature = "zbus")]
+use smearor_commons_contract::DBusVariantProperty;
 use std::fmt::Display;
 use std::fmt::Formatter;
 use std::str::FromStr;
@@ -30,9 +34,11 @@ pub enum StyleProperty {
     NamedColors(NamedColors),
 }
 
-impl StyleProperty {
+impl DBusProperty for StyleProperty {
+    type Error = InvalidStyleProperty;
+
     /// The property's D-Bus name on `io.smearor.Style1`.
-    pub fn dbus_name(&self) -> &'static str {
+    fn dbus_name(&self) -> DBusPropertyName<'static> {
         match self {
             Self::ColorScheme(_) => property::COLOR_SCHEME,
             Self::ThemeName(_) => property::THEME_NAME,
@@ -45,17 +51,45 @@ impl StyleProperty {
     /// [`InvalidStyleProperty::UnknownName`] for names outside the
     /// contract and [`InvalidStyleProperty::InvalidValue`] when the
     /// value does not parse into the property's type.
-    pub fn from_wire(property_name: &str, value: &str) -> Result<Self, InvalidStyleProperty> {
-        let invalid = |name: &'static str| InvalidStyleProperty::InvalidValue {
+    fn from_wire(property_name: &DBusPropertyName<'_>, value: &str) -> Result<Self, Self::Error> {
+        let invalid = |name: DBusPropertyName<'static>| InvalidStyleProperty::InvalidValue {
             property: name,
             value: value.to_string(),
         };
-        match property_name {
+        match *property_name {
             property::COLOR_SCHEME => ColorScheme::from_str(value).map(Self::ColorScheme).map_err(|_| invalid(property::COLOR_SCHEME)),
             property::THEME_NAME => Ok(Self::ThemeName(value.to_string())),
             property::NAMED_COLORS => NamedColors::from_str(value).map(Self::NamedColors).map_err(|_| invalid(property::NAMED_COLORS)),
-            _ => Err(InvalidStyleProperty::UnknownName(property_name.to_string())),
+            _ => Err(InvalidStyleProperty::UnknownName(property_name.as_str().to_string())),
         }
+    }
+}
+
+#[cfg(feature = "zbus")]
+impl DBusVariantProperty for StyleProperty {
+    /// Decodes a `GetAll`/`PropertiesChanged` `(name, value)` pair
+    /// into the typed variant - the `OwnedVariant` counterpart of
+    /// [`Self::from_wire`]; unknown names and undecodable values yield
+    /// `None`.
+    fn from_variant(name: &DBusPropertyName<'_>, value: &zbus::OwnedVariant) -> Option<Self> {
+        use smearor_commons_dbus::VariantExt;
+        Some(match *name {
+            property::COLOR_SCHEME => Self::ColorScheme(value.parsed()?),
+            property::THEME_NAME => Self::ThemeName(value.text()?),
+            property::NAMED_COLORS => Self::NamedColors(NamedColors::try_from(value).ok()?),
+            _ => return None,
+        })
+    }
+}
+
+/// An `a{ss}` variant - [`NamedColors`]' map shape.
+#[cfg(feature = "zbus")]
+impl TryFrom<&zbus::OwnedVariant> for NamedColors {
+    type Error = zbus::Error;
+
+    fn try_from(value: &zbus::OwnedVariant) -> Result<Self, Self::Error> {
+        use smearor_commons_dbus::VariantExt;
+        value.string_map().map(NamedColors::from).ok_or(zbus::Error::IncorrectType)
     }
 }
 
@@ -74,6 +108,7 @@ impl Display for StyleProperty {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::property::COLOR_SCHEME;
 
     /// `dbus_name`/`Display` round-trip through `from_wire`.
     #[test]
@@ -83,7 +118,7 @@ mod tests {
             StyleProperty::ThemeName("Adwaita".to_string()),
             StyleProperty::NamedColors(NamedColors::from(std::collections::BTreeMap::from([("accent".to_string(), "#fff".to_string())]))),
         ] {
-            let parsed = StyleProperty::from_wire(property.dbus_name(), &property.to_string()).expect("parses");
+            let parsed = StyleProperty::from_wire(&property.dbus_name(), &property.to_string()).expect("parses");
             assert_eq!(parsed, property);
         }
     }
@@ -92,13 +127,13 @@ mod tests {
     #[test]
     fn test_from_wire_rejects() {
         assert_eq!(
-            StyleProperty::from_wire("NoSuchProperty", "x"),
+            StyleProperty::from_wire(&DBusPropertyName::new("NoSuchProperty"), "x"),
             Err(InvalidStyleProperty::UnknownName("NoSuchProperty".to_string()))
         );
         assert_eq!(
-            StyleProperty::from_wire("ColorScheme", "midnight"),
+            StyleProperty::from_wire(&COLOR_SCHEME, "midnight"),
             Err(InvalidStyleProperty::InvalidValue {
-                property: "ColorScheme",
+                property: COLOR_SCHEME,
                 value: "midnight".to_string()
             })
         );

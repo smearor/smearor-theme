@@ -5,11 +5,13 @@
 //! (process manager, `gdbus`) address them by these literals. Sharing
 //! the names prevents drift between server and clients.
 
+use smearor_commons_contract::DBusPropertyName;
+
 /// `ColorScheme` (s) - [`crate::ColorScheme`]'s `Display` form.
-pub const COLOR_SCHEME: &str = "ColorScheme";
+pub const COLOR_SCHEME: DBusPropertyName<'static> = DBusPropertyName::new("ColorScheme");
 
 /// `ThemeName` (s) - the requested `gtk-theme-name`.
-pub const THEME_NAME: &str = "ThemeName";
+pub const THEME_NAME: DBusPropertyName<'static> = DBusPropertyName::new("ThemeName");
 
 /// `NamedColors` (a{ss}) - `name -> CSS color` overrides.
-pub const NAMED_COLORS: &str = "NamedColors";
+pub const NAMED_COLORS: DBusPropertyName<'static> = DBusPropertyName::new("NamedColors");

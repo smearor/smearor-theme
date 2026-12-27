@@ -49,7 +49,7 @@ impl EnvironmentOverrides {
         for (property, raw) in &self.values {
             let Some(variant) = property.parse_env(raw) else {
                 warn!(
-                    property = property.dbus_name(),
+                    property = property.dbus_name().as_str(),
                     value = raw,
                     env = property.env_name(),
                     "ignoring unparsable style env override"
@@ -57,7 +57,7 @@ impl EnvironmentOverrides {
                 continue;
             };
             if !property.set(control, &variant) {
-                warn!(property = property.dbus_name(), value = raw, "ignoring rejected style env override");
+                warn!(property = property.dbus_name().as_str(), value = raw, "ignoring rejected style env override");
             }
         }
     }
