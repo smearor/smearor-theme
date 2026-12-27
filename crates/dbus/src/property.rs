@@ -4,6 +4,7 @@ use crate::unknown_property::UnknownProperty;
 use glib::Variant;
 use glib::prelude::*;
 use smearor_commons_contract::DBusPropertyName;
+use smearor_commons_contract::PspecName;
 use smearor_commons_daemon::glib_forward::GlibContract;
 use smearor_theme::ThemeControl;
 use smearor_theme::theme::property_name;
@@ -47,7 +48,7 @@ impl StyleProperty {
     /// The GObject property name emitted by `notify` -
     /// `smearor_theme::theme::property_name`, kebab-case on the
     /// `ThemeControl`.
-    fn pspec_name(&self) -> &'static str {
+    fn pspec_name(&self) -> PspecName<'static> {
         match self {
             Self::ColorScheme => property_name::COLOR_SCHEME,
             Self::ThemeName => property_name::THEME_NAME,
@@ -78,12 +79,6 @@ impl StyleProperty {
             Self::ThemeName => raw.to_variant(),
             Self::NamedColors => parse_env_named_colors(raw)?.to_variant(),
         })
-    }
-
-    /// Maps a `notify` pspec name to the D-Bus property, if the pspec is
-    /// covered by the interface.
-    pub(crate) fn from_pspec_name(name: &str) -> Option<Self> {
-        Self::ALL.iter().copied().find(|property| property.pspec_name() == name)
     }
 
     /// Current value as a D-Bus variant, read from `control`.
@@ -126,6 +121,7 @@ fn parse_env_named_colors(raw: &str) -> Option<BTreeMap<String, String>> {
 impl GlibContract<ThemeControl> for StyleProperty {
     const INTERFACE_NAME: &'static str = INTERFACE_NAME;
     const OBJECT_PATH: &'static str = OBJECT_PATH;
+    const ALL: &'static [Self] = Self::ALL;
 
     fn dbus_name(&self) -> DBusPropertyName<'static> {
         self.dbus_name()
@@ -134,9 +130,8 @@ impl GlibContract<ThemeControl> for StyleProperty {
     fn variant(&self, source: &ThemeControl) -> Variant {
         self.variant(source)
     }
-
-    fn from_pspec_name(name: &str) -> Option<Self> {
-        Self::from_pspec_name(name)
+    fn pspec_name(&self) -> PspecName<'static> {
+        self.pspec_name()
     }
 }
 

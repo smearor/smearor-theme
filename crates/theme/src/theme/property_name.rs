@@ -6,15 +6,17 @@
 //! and the `smearor-theme-dbus` property mapping - one canonical name
 //! per property instead of string literals spread across the code.
 
+use smearor_commons_contract::PspecName;
+
 /// `color-scheme` (enum `ColorScheme`) - the requested scheme applied to
 /// the display's style manager or settings.
-pub const COLOR_SCHEME: &str = "color-scheme";
+pub const COLOR_SCHEME: PspecName<'static> = PspecName::new("color-scheme");
 
 /// `theme-name` (nullable string) - the requested `gtk-theme-name`;
 /// `None` keeps the GTK default theme.
-pub const THEME_NAME: &str = "theme-name";
+pub const THEME_NAME: PspecName<'static> = PspecName::new("theme-name");
 
 /// `named-colors` (variant `a{ss}`) - `name -> CSS color` overrides
 /// emitted as `@define-color` and `:root` rules by the control's
 /// provider.
-pub const NAMED_COLORS: &str = "named-colors";
+pub const NAMED_COLORS: PspecName<'static> = PspecName::new("named-colors");

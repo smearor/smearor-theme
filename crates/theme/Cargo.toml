@@ -19,6 +19,7 @@ glib.workspace = true
 gtk4.workspace = true
 libadwaita = { workspace = true, optional = true }
 smearor-commons-color.workspace = true
+smearor-commons-contract = { workspace = true, features = ["glib"] }
 smearor-theme-model.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

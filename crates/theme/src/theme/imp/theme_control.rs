@@ -10,6 +10,7 @@ use gtk4::CssProvider;
 use gtk4::gdk::Display;
 use gtk4::prelude::*;
 use gtk4::subclass::prelude::*;
+use smearor_commons_contract::PspecExt;
 use smearor_theme_model::ColorScheme;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -65,16 +66,19 @@ impl ObjectImpl for ThemeControlImpl {
         PROPERTIES.get_or_init(|| {
             let mut properties = Self::derived_properties().to_vec();
             properties.push(
-                ParamSpecVariant::builder(property_name::NAMED_COLORS, VariantTy::new(NAMED_COLORS_TY).expect("`a{ss}` is a valid variant type"))
-                    .explicit_notify()
-                    .build(),
+                ParamSpecVariant::builder(
+                    property_name::NAMED_COLORS.as_str(),
+                    VariantTy::new(NAMED_COLORS_TY).expect("`a{ss}` is a valid variant type"),
+                )
+                .explicit_notify()
+                .build(),
             );
             properties
         })
     }
 
     fn set_property(&self, id: usize, value: &Value, pspec: &ParamSpec) {
-        if pspec.name() == property_name::NAMED_COLORS {
+        if pspec.name() == property_name::NAMED_COLORS.as_str() {
             match value.get::<Variant>() {
                 Ok(variant) => self.obj().apply_named_colors_variant(&variant),
                 Err(_) => warn!("named-colors: set_property received a non-variant value"),
@@ -85,7 +89,7 @@ impl ObjectImpl for ThemeControlImpl {
     }
 
     fn property(&self, id: usize, pspec: &ParamSpec) -> Value {
-        if pspec.name() == property_name::NAMED_COLORS {
+        if pspec.name() == property_name::NAMED_COLORS.as_str() {
             self.named_colors.borrow().to_variant().to_value()
         } else {
             self.derived_property(id, pspec)
@@ -123,7 +127,7 @@ impl ThemeControlImpl {
             return;
         }
         self.named_colors.replace(named_colors);
-        self.obj().notify(property_name::NAMED_COLORS);
+        self.obj().notify_pspec(property_name::NAMED_COLORS);
         self.reload();
     }
 
