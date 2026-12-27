@@ -3,6 +3,7 @@ use crate::names::OBJECT_PATH;
 use crate::unknown_property::UnknownProperty;
 use glib::Variant;
 use glib::prelude::*;
+use smearor_commons_color::NamedColor;
 use smearor_commons_contract::DBusPropertyName;
 use smearor_commons_contract::PspecName;
 use smearor_commons_daemon::glib_forward::Contract;
@@ -108,14 +109,16 @@ impl StyleProperty {
                 control.set_theme_name(if v.is_empty() { None } else { Some(v) });
                 true
             }),
-            Self::NamedColors => value.get::<BTreeMap<String, String>>().is_some_and(|map| control.set_named_colors(map).is_ok()),
+            Self::NamedColors => value
+                .get::<BTreeMap<NamedColor, String>>()
+                .is_some_and(|map| control.set_named_colors(map).is_ok()),
         }
     }
 }
 
 /// `name=color;name2=color2` - the shared [`NamedColors`] env codec; an
 /// empty string parses to the empty map (clears all overrides).
-fn parse_env_named_colors(raw: &str) -> Option<BTreeMap<String, String>> {
+fn parse_env_named_colors(raw: &str) -> Option<BTreeMap<NamedColor, String>> {
     NamedColors::from_str(raw).ok().map(NamedColors::into_map)
 }
 

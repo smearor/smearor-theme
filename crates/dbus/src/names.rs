@@ -42,6 +42,8 @@ mod tests {
             assert!(interface.lookup_method(method).is_some(), "missing method {method}");
         }
         assert!(interface.lookup_property("ColorScheme").is_some());
+        // `KnownColorNames` is read-only - no `Set`/`Get` pair.
+        assert!(interface.lookup_property("KnownColorNames").is_some());
     }
 
     /// Guards the XML <-> enum contract: every property must be declared

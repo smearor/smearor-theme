@@ -1,13 +1,15 @@
 use crate::invalid_named_colors::InvalidNamedColors;
 use serde::Deserialize;
 use serde::Serialize;
+use smearor_commons_color::NamedColor;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
 
-/// The `NamedColors` map of `io.smearor.Style1`: GTK named-color
+/// The `NamedColors` map of `io.smearor.Style1`: named-color slot
 /// overrides (`accent_color`, `window_bg_color`, ...) mapped to CSS
-/// color strings.
+/// color strings. Keys are [`NamedColor`]s - the same slot vocabulary
+/// [`KnownColorNames`](crate::KnownColorNames) reports.
 ///
 /// `Display`/`FromStr` carry the environment-variable codec used by
 /// `IO_SMEAROR_STYLE_NAMED_COLORS`: `name=color;name2=color2`, no
@@ -16,16 +18,16 @@ use std::str::FromStr;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
-pub struct NamedColors(BTreeMap<String, String>);
+pub struct NamedColors(BTreeMap<NamedColor, String>);
 
 impl NamedColors {
     /// The underlying name → color map.
-    pub fn as_map(&self) -> &BTreeMap<String, String> {
+    pub fn as_map(&self) -> &BTreeMap<NamedColor, String> {
         &self.0
     }
 
     /// Consumes the wrapper into the name → color map.
-    pub fn into_map(self) -> BTreeMap<String, String> {
+    pub fn into_map(self) -> BTreeMap<NamedColor, String> {
         self.0
     }
 
@@ -35,15 +37,30 @@ impl NamedColors {
     }
 }
 
-impl From<BTreeMap<String, String>> for NamedColors {
-    fn from(map: BTreeMap<String, String>) -> Self {
+impl From<BTreeMap<NamedColor, String>> for NamedColors {
+    fn from(map: BTreeMap<NamedColor, String>) -> Self {
         Self(map)
     }
 }
 
-impl From<NamedColors> for BTreeMap<String, String> {
+/// String-keyed maps are wrapped name by name.
+impl From<BTreeMap<String, String>> for NamedColors {
+    fn from(map: BTreeMap<String, String>) -> Self {
+        Self(map.into_iter().map(|(name, color)| (NamedColor::from(name), color)).collect())
+    }
+}
+
+impl From<NamedColors> for BTreeMap<NamedColor, String> {
     fn from(named_colors: NamedColors) -> Self {
         named_colors.0
+    }
+}
+
+/// Drops the slot-name typing - for `a{ss}` boundaries that carry
+/// plain string keys.
+impl From<NamedColors> for BTreeMap<String, String> {
+    fn from(named_colors: NamedColors) -> Self {
+        named_colors.0.into_iter().map(|(name, color)| (name.as_str().to_string(), color)).collect()
     }
 }
 
@@ -69,7 +86,7 @@ impl FromStr for NamedColors {
                 continue;
             }
             let (name, color) = pair.split_once('=').ok_or_else(|| InvalidNamedColors { pair: pair.to_string() })?;
-            map.insert(name.to_string(), color.to_string());
+            map.insert(NamedColor::from(name.to_string()), color.to_string());
         }
         Ok(Self(map))
     }
@@ -77,6 +94,7 @@ impl FromStr for NamedColors {
 
 #[cfg(test)]
 mod tests {
+    use super::NamedColor;
     use super::NamedColors;
     use std::collections::BTreeMap;
     use std::str::FromStr;
@@ -84,8 +102,8 @@ mod tests {
     #[test]
     fn display_and_from_str_round_trip() {
         let named_colors = NamedColors::from(BTreeMap::from([
-            ("accent_color".to_string(), "#8839ef".to_string()),
-            ("window_bg_color".to_string(), "#24273a".to_string()),
+            (NamedColor::new("accent_color"), "#8839ef".to_string()),
+            (NamedColor::new("window_bg_color"), "#24273a".to_string()),
         ]));
         assert_eq!(named_colors.to_string(), "accent_color=#8839ef;window_bg_color=#24273a");
         assert_eq!(NamedColors::from_str(&named_colors.to_string()), Ok(named_colors));
@@ -99,5 +117,13 @@ mod tests {
     #[test]
     fn rejects_pairs_without_separator() {
         assert!(NamedColors::from_str("accent_color").is_err());
+    }
+
+    #[test]
+    fn string_keyed_maps_convert_in_and_out() {
+        let named_colors = NamedColors::from(BTreeMap::from([("accent_color".to_string(), "#8839ef".to_string())]));
+        assert!(named_colors.as_map().contains_key("accent_color"));
+        let string_map: BTreeMap<String, String> = named_colors.into();
+        assert_eq!(string_map, BTreeMap::from([("accent_color".to_string(), "#8839ef".to_string())]));
     }
 }

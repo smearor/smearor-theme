@@ -10,6 +10,7 @@ use gtk4::CssProvider;
 use gtk4::gdk::Display;
 use gtk4::prelude::*;
 use gtk4::subclass::prelude::*;
+use smearor_commons_color::NamedColor;
 use smearor_commons_contract::PspecExt;
 use smearor_theme_model::ColorScheme;
 use std::cell::Cell;
@@ -43,7 +44,7 @@ pub struct ThemeControlImpl {
 
     /// `name -> normalized CSS color` overrides; serialized through the
     /// manually registered `named-colors` property.
-    pub named_colors: RefCell<BTreeMap<String, String>>,
+    pub named_colors: RefCell<BTreeMap<NamedColor, String>>,
 
     /// Lazily created `CssProvider` holding all `@define-color` and
     /// `:root` custom-property rules - created on first use so the
@@ -122,7 +123,7 @@ impl ThemeControlImpl {
     /// Replaces the whole override map (already normalized and
     /// validated), emitting `notify::named-colors` and reloading the
     /// provider on a real change.
-    pub fn replace_named_colors(&self, named_colors: BTreeMap<String, String>) {
+    pub fn replace_named_colors(&self, named_colors: BTreeMap<NamedColor, String>) {
         if *self.named_colors.borrow() == named_colors {
             return;
         }

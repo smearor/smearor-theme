@@ -1,9 +1,12 @@
 use crate::ColorScheme;
 use crate::InvalidStyleProperty;
+use crate::KnownColorNames;
 use crate::NamedColors;
 use crate::property;
 use serde::Deserialize;
 use serde::Serialize;
+#[cfg(feature = "zbus")]
+use smearor_commons_color::NamedColor;
 use smearor_commons_contract::DBusProperty;
 use smearor_commons_contract::DBusPropertyName;
 #[cfg(feature = "zbus")]
@@ -32,6 +35,19 @@ pub enum StyleProperty {
     ThemeName(String),
     /// `NamedColors` (a{ss}) - `name -> CSS color` overrides.
     NamedColors(NamedColors),
+    /// `KnownColorNames` (as) - the named-color keys the backend
+    /// honors in `NamedColors`/`SetNamedColor`; read-only.
+    KnownColorNames(KnownColorNames),
+}
+
+impl StyleProperty {
+    /// Whether `Properties.Set` accepts this property - read-only
+    /// report properties like `KnownColorNames` are skipped by writers
+    /// (process manager forwarding) rather than rejected by each
+    /// consumer.
+    pub fn is_writable(&self) -> bool {
+        !matches!(self, Self::KnownColorNames(_))
+    }
 }
 
 impl DBusProperty for StyleProperty {
@@ -43,6 +59,7 @@ impl DBusProperty for StyleProperty {
             Self::ColorScheme(_) => property::COLOR_SCHEME,
             Self::ThemeName(_) => property::THEME_NAME,
             Self::NamedColors(_) => property::NAMED_COLORS,
+            Self::KnownColorNames(_) => property::KNOWN_COLOR_NAMES,
         }
     }
 
@@ -60,6 +77,7 @@ impl DBusProperty for StyleProperty {
             property::COLOR_SCHEME => ColorScheme::from_str(value).map(Self::ColorScheme).map_err(|_| invalid(property::COLOR_SCHEME)),
             property::THEME_NAME => Ok(Self::ThemeName(value.to_string())),
             property::NAMED_COLORS => NamedColors::from_str(value).map(Self::NamedColors).map_err(|_| invalid(property::NAMED_COLORS)),
+            property::KNOWN_COLOR_NAMES => Ok(Self::KnownColorNames(value.parse().unwrap_or_default())),
             _ => Err(InvalidStyleProperty::UnknownName(property_name.as_str().to_string())),
         }
     }
@@ -77,6 +95,7 @@ impl DBusVariantProperty for StyleProperty {
             property::COLOR_SCHEME => Self::ColorScheme(value.parsed()?),
             property::THEME_NAME => Self::ThemeName(value.text()?),
             property::NAMED_COLORS => Self::NamedColors(NamedColors::try_from(value).ok()?),
+            property::KNOWN_COLOR_NAMES => Self::KnownColorNames(KnownColorNames::try_from(value).ok()?),
             _ => return None,
         })
     }
@@ -93,6 +112,20 @@ impl TryFrom<&zbus::OwnedVariant> for NamedColors {
     }
 }
 
+/// An `as` variant - [`KnownColorNames`]' list shape.
+#[cfg(feature = "zbus")]
+impl TryFrom<&zbus::OwnedVariant> for KnownColorNames {
+    type Error = zbus::Error;
+
+    fn try_from(value: &zbus::OwnedVariant) -> Result<Self, Self::Error> {
+        use smearor_commons_dbus::VariantExt;
+        value
+            .strings()
+            .map(|names| KnownColorNames::from(names.into_iter().map(NamedColor::from).collect()))
+            .ok_or(zbus::Error::IncorrectType)
+    }
+}
+
 impl Display for StyleProperty {
     /// The value's wire-string form - the same spelling
     /// `IO_SMEAROR_STYLE_*` consumers accept.
@@ -101,6 +134,7 @@ impl Display for StyleProperty {
             Self::ColorScheme(scheme) => scheme.fmt(f),
             Self::ThemeName(name) => name.fmt(f),
             Self::NamedColors(colors) => colors.fmt(f),
+            Self::KnownColorNames(names) => names.fmt(f),
         }
     }
 }
@@ -109,6 +143,7 @@ impl Display for StyleProperty {
 mod tests {
     use super::*;
     use crate::property::COLOR_SCHEME;
+    use smearor_commons_color::NamedColor;
 
     /// `dbus_name`/`Display` round-trip through `from_wire`.
     #[test]
@@ -117,6 +152,7 @@ mod tests {
             StyleProperty::ColorScheme(ColorScheme::PreferDark),
             StyleProperty::ThemeName("Adwaita".to_string()),
             StyleProperty::NamedColors(NamedColors::from(std::collections::BTreeMap::from([("accent".to_string(), "#fff".to_string())]))),
+            StyleProperty::KnownColorNames(KnownColorNames::from(vec![NamedColor::new("accent_color")])),
         ] {
             let parsed = StyleProperty::from_wire(&property.dbus_name(), &property.to_string()).expect("parses");
             assert_eq!(parsed, property);
@@ -137,5 +173,14 @@ mod tests {
                 value: "midnight".to_string()
             })
         );
+    }
+
+    /// Only `KnownColorNames` is a read-only report property.
+    #[test]
+    fn test_is_writable() {
+        assert!(StyleProperty::ColorScheme(ColorScheme::PreferDark).is_writable());
+        assert!(StyleProperty::ThemeName("Adwaita".to_string()).is_writable());
+        assert!(StyleProperty::NamedColors(NamedColors::default()).is_writable());
+        assert!(!StyleProperty::KnownColorNames(KnownColorNames::default()).is_writable());
     }
 }

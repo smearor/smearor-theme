@@ -15,3 +15,7 @@ pub const THEME_NAME: DBusPropertyName<'static> = DBusPropertyName::new("ThemeNa
 
 /// `NamedColors` (a{ss}) - `name -> CSS color` overrides.
 pub const NAMED_COLORS: DBusPropertyName<'static> = DBusPropertyName::new("NamedColors");
+
+/// `KnownColorNames` (as) - the named-color keys the backend honors;
+/// read-only.
+pub const KNOWN_COLOR_NAMES: DBusPropertyName<'static> = DBusPropertyName::new("KnownColorNames");

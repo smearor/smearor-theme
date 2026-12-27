@@ -30,6 +30,7 @@ schemars = { workspace = true, optional = true }
 serde.workspace = true
 thiserror.workspace = true
 zbus = { workspace = true, optional = true }
+smearor-commons-color = { git = "https://github.com/smearor/smearor-commons.git" }
 smearor-commons-contract = { git = "https://github.com/smearor/smearor-commons.git" }
 smearor-commons-dbus = { git = "https://github.com/smearor/smearor-commons.git", optional = true }
 

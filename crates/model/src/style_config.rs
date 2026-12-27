@@ -54,6 +54,7 @@ impl StyleConfig {
             StyleProperty::ColorScheme(scheme) => self.color_scheme = Some(scheme),
             StyleProperty::ThemeName(name) => self.theme_name = Some(name),
             StyleProperty::NamedColors(colors) => self.named_colors = Some(colors),
+            StyleProperty::KnownColorNames(_) => {}
         }
     }
 }

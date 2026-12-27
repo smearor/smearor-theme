@@ -7,6 +7,7 @@ use gtk4::gdk::Display;
 use gtk4::style_context_add_provider_for_display;
 use gtk4::subclass::prelude::*;
 use smearor_commons_color::Color;
+use smearor_commons_color::NamedColor;
 use smearor_theme_model::ColorScheme;
 use std::collections::BTreeMap;
 use std::str::FromStr;
@@ -93,7 +94,7 @@ impl ThemeControl {
         if !Self::valid_name(name) {
             return Err(ThemeError::InvalidName(name.to_string()));
         }
-        map.insert(name.to_string(), color);
+        map.insert(NamedColor::from(name.to_string()), color);
         self.imp().replace_named_colors(map);
         Ok(())
     }
@@ -101,11 +102,11 @@ impl ThemeControl {
     /// Replaces the whole override map atomically - the `NamedColors`
     /// properties-set path. All entries are validated first; a single
     /// invalid name or color rejects the whole map.
-    pub fn set_named_colors(&self, named_colors: BTreeMap<String, String>) -> Result<(), ThemeError> {
+    pub fn set_named_colors(&self, named_colors: BTreeMap<NamedColor, String>) -> Result<(), ThemeError> {
         let mut normalized = BTreeMap::new();
         for (name, color) in named_colors {
-            if !Self::valid_name(&name) {
-                return Err(ThemeError::InvalidName(name));
+            if !Self::valid_name(name.as_str()) {
+                return Err(ThemeError::InvalidName(name.as_str().to_string()));
             }
             normalized.insert(name, Self::validated_color(&color)?);
         }
@@ -117,7 +118,7 @@ impl ThemeControl {
     /// applies it; malformed payloads are logged and ignored because a
     /// pspec setter cannot return an error.
     pub(crate) fn apply_named_colors_variant(&self, variant: &Variant) {
-        match variant.get::<BTreeMap<String, String>>() {
+        match variant.get::<BTreeMap<NamedColor, String>>() {
             Some(map) => {
                 if let Err(error) = self.set_named_colors(map) {
                     warn!(%error, "named-colors: ignoring invalid override map");
@@ -141,7 +142,7 @@ impl ThemeControl {
     }
 
     /// The current overrides (name → normalized CSS color value).
-    pub fn named_colors(&self) -> BTreeMap<String, String> {
+    pub fn named_colors(&self) -> BTreeMap<NamedColor, String> {
         self.imp().named_colors.borrow().clone()
     }
 
@@ -158,7 +159,7 @@ impl ThemeControl {
             .flat_map(|(name, color)| {
                 [
                     format!("@define-color {name} {color};"),
-                    format!(":root {{ --{}: {color}; }}", name.replace('_', "-")),
+                    format!(":root {{ --{}: {color}; }}", name.as_str().replace('_', "-")),
                 ]
             })
             .collect::<Vec<_>>()
@@ -230,9 +231,9 @@ mod tests {
         let control = ThemeControl::new();
         control.set_named_color("window_bg_color", "#202020").unwrap();
         control
-            .set_named_colors(BTreeMap::from([("accent_color".to_string(), "#ff0000".to_string())]))
+            .set_named_colors(BTreeMap::from([(NamedColor::new("accent_color"), "#ff0000".to_string())]))
             .unwrap();
-        assert_eq!(control.named_colors(), BTreeMap::from([("accent_color".to_string(), "#ff0000".to_string())]));
+        assert_eq!(control.named_colors(), BTreeMap::from([(NamedColor::new("accent_color"), "#ff0000".to_string())]));
         control.set_named_colors(BTreeMap::new()).unwrap();
         assert!(control.named_colors().is_empty());
     }
