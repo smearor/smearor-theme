@@ -19,3 +19,8 @@ pub const NAMED_COLORS: DBusPropertyName<'static> = DBusPropertyName::new("Named
 /// `KnownColorNames` (as) - the named-color keys the backend honors;
 /// read-only.
 pub const KNOWN_COLOR_NAMES: DBusPropertyName<'static> = DBusPropertyName::new("KnownColorNames");
+
+/// `SupportedProperties` (as, read) - the property names the backend
+/// declares. Read-only meta-information: no `IO_SMEAROR_STYLE_*`
+/// variable exists.
+pub const SUPPORTED_PROPERTIES: DBusPropertyName<'static> = DBusPropertyName::new("SupportedProperties");

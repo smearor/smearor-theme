@@ -20,6 +20,9 @@ pub struct StyleReport {
     /// in `NamedColors`/`SetNamedColor`; empty until reported or when
     /// the backend declares no known names.
     pub known_color_names: Vec<NamedColor>,
+    /// `SupportedProperties` - the `io.smearor.Style1` properties the
+    /// backend declares; empty until reported.
+    pub supported_properties: Vec<String>,
 }
 
 impl StyleReport {
@@ -29,6 +32,7 @@ impl StyleReport {
     pub fn apply(&mut self, property: StyleProperty) {
         match property {
             StyleProperty::KnownColorNames(names) => self.known_color_names = names.into_vec(),
+            StyleProperty::SupportedProperties(names) => self.supported_properties = names.into_vec(),
             StyleProperty::ColorScheme(_) | StyleProperty::ThemeName(_) | StyleProperty::NamedColors(_) => {}
         }
     }

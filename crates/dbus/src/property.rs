@@ -36,12 +36,21 @@ pub(crate) enum StyleProperty {
     /// `KnownColorNames` (as, read-only) - the named-color slots the
     /// backend honors; reports the vocabulary, never writable.
     KnownColorNames,
+    /// `SupportedProperties` (as, read-only) - the property names the
+    /// backend declares.
+    SupportedProperties,
 }
 
 impl StyleProperty {
     /// Every declared property - the lookup table `FromStr`,
     /// `from_pspec_name` and the XML-parity test share.
-    pub(crate) const ALL: &'static [Self] = &[Self::ColorScheme, Self::ThemeName, Self::NamedColors, Self::KnownColorNames];
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::ColorScheme,
+        Self::ThemeName,
+        Self::NamedColors,
+        Self::KnownColorNames,
+        Self::SupportedProperties,
+    ];
 
     /// The D-Bus property name declared in the interface XML.
     pub(crate) fn dbus_name(&self) -> DBusPropertyName<'static> {
@@ -50,13 +59,15 @@ impl StyleProperty {
             Self::ThemeName => property::THEME_NAME,
             Self::NamedColors => property::NAMED_COLORS,
             Self::KnownColorNames => property::KNOWN_COLOR_NAMES,
+            Self::SupportedProperties => property::SUPPORTED_PROPERTIES,
         }
     }
 
     /// Whether `Properties.Set`/`SetX`/`IO_SMEAROR_STYLE_*` injection
-    /// may write the property - `false` only for `KnownColorNames`.
+    /// may write the property - `false` for `KnownColorNames` and
+    /// `SupportedProperties`.
     pub(crate) fn is_writable(&self) -> bool {
-        !matches!(self, Self::KnownColorNames)
+        !matches!(self, Self::KnownColorNames | Self::SupportedProperties)
     }
 
     /// The GObject property name emitted by `notify` -
@@ -69,6 +80,7 @@ impl StyleProperty {
             Self::ThemeName => property_name::THEME_NAME,
             Self::NamedColors => property_name::NAMED_COLORS,
             Self::KnownColorNames => property_name::KNOWN_COLOR_NAMES,
+            Self::SupportedProperties => property_name::SUPPORTED_PROPERTIES,
         }
     }
 
@@ -83,6 +95,7 @@ impl StyleProperty {
             Self::ThemeName => env::IO_SMEAROR_STYLE_THEME_NAME,
             Self::NamedColors => env::IO_SMEAROR_STYLE_NAMED_COLORS,
             Self::KnownColorNames => "",
+            Self::SupportedProperties => "",
         }
     }
 
@@ -97,7 +110,7 @@ impl StyleProperty {
             Self::ColorScheme => ColorScheme::from_str(raw).ok()?.to_string().to_variant(),
             Self::ThemeName => raw.to_variant(),
             Self::NamedColors => parse_env_named_colors(raw)?.to_variant(),
-            Self::KnownColorNames => return None,
+            Self::KnownColorNames | Self::SupportedProperties => return None,
         })
     }
 
@@ -111,6 +124,12 @@ impl StyleProperty {
             Self::ThemeName => backend.theme_name().to_variant(),
             Self::NamedColors => backend.named_colors().as_map().to_variant(),
             Self::KnownColorNames => backend.known_color_names().as_slice().to_vec().to_variant(),
+            Self::SupportedProperties => backend
+                .capabilities()
+                .supported_properties()
+                .map(|name| name.as_str().to_string())
+                .collect::<Vec<_>>()
+                .to_variant(),
         }
     }
 
@@ -123,7 +142,7 @@ impl StyleProperty {
             return false;
         }
         match self {
-            Self::KnownColorNames => false,
+            Self::KnownColorNames | Self::SupportedProperties => false,
             Self::ColorScheme => value.get::<String>().is_some_and(|v| {
                 let Ok(scheme) = v.parse::<ColorScheme>() else {
                     return false;

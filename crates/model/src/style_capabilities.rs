@@ -56,7 +56,7 @@ impl StyleCapabilities {
 impl ContractCapabilities for StyleCapabilities {
     const ALL: Self = StyleCapabilities::ALL;
     const PROPERTY_FLAGS: &'static [(Self, DBusPropertyName<'static>)] = &StyleCapabilities::PROPERTY_FLAGS;
-    const ALWAYS_DECLARED: &'static [DBusPropertyName<'static>] = &[property::KNOWN_COLOR_NAMES];
+    const ALWAYS_DECLARED: &'static [DBusPropertyName<'static>] = &[property::KNOWN_COLOR_NAMES, property::SUPPORTED_PROPERTIES];
     const METHOD_FLAGS: &'static [(Self, &'static str)] = &StyleCapabilities::METHOD_FLAGS;
 
     fn from_bits(bits: u64) -> Self {
@@ -83,7 +83,8 @@ mod tests {
                 property::COLOR_SCHEME,
                 property::THEME_NAME,
                 property::NAMED_COLORS,
-                property::KNOWN_COLOR_NAMES
+                property::KNOWN_COLOR_NAMES,
+                property::SUPPORTED_PROPERTIES
             ]
         );
     }
@@ -91,7 +92,7 @@ mod tests {
     #[test]
     fn empty_backend_still_reports_known_color_names() {
         let names: Vec<_> = StyleCapabilities::empty().supported_properties().collect();
-        assert_eq!(names, vec![property::KNOWN_COLOR_NAMES]);
+        assert_eq!(names, vec![property::KNOWN_COLOR_NAMES, property::SUPPORTED_PROPERTIES]);
         assert!(StyleCapabilities::empty().supports_property(property::KNOWN_COLOR_NAMES));
         assert!(!StyleCapabilities::empty().supports_property(property::COLOR_SCHEME));
     }
@@ -100,7 +101,15 @@ mod tests {
     fn union_selects_exactly_the_flagged_names() {
         let caps = StyleCapabilities::COLOR_SCHEME | StyleCapabilities::NAMED_COLORS;
         let names: Vec<_> = caps.supported_properties().collect();
-        assert_eq!(names, vec![property::COLOR_SCHEME, property::NAMED_COLORS, property::KNOWN_COLOR_NAMES]);
+        assert_eq!(
+            names,
+            vec![
+                property::COLOR_SCHEME,
+                property::NAMED_COLORS,
+                property::KNOWN_COLOR_NAMES,
+                property::SUPPORTED_PROPERTIES
+            ]
+        );
     }
 
     #[test]

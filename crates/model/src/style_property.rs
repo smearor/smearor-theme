@@ -2,6 +2,7 @@ use crate::ColorScheme;
 use crate::InvalidStyleProperty;
 use crate::KnownColorNames;
 use crate::NamedColors;
+use crate::SupportedProperties;
 use crate::property;
 use serde::Deserialize;
 use serde::Serialize;
@@ -38,6 +39,9 @@ pub enum StyleProperty {
     /// `KnownColorNames` (as) - the named-color keys the backend
     /// honors in `NamedColors`/`SetNamedColor`; read-only.
     KnownColorNames(KnownColorNames),
+    /// `SupportedProperties` (as) - the property names the backend
+    /// declares. Read-only meta-information.
+    SupportedProperties(SupportedProperties),
 }
 
 impl StyleProperty {
@@ -46,7 +50,7 @@ impl StyleProperty {
     /// (process manager forwarding) rather than rejected by each
     /// consumer.
     pub fn is_writable(&self) -> bool {
-        !matches!(self, Self::KnownColorNames(_))
+        !matches!(self, Self::KnownColorNames(_) | Self::SupportedProperties(_))
     }
 }
 
@@ -60,6 +64,7 @@ impl DBusProperty for StyleProperty {
             Self::ThemeName(_) => property::THEME_NAME,
             Self::NamedColors(_) => property::NAMED_COLORS,
             Self::KnownColorNames(_) => property::KNOWN_COLOR_NAMES,
+            Self::SupportedProperties(_) => property::SUPPORTED_PROPERTIES,
         }
     }
 
@@ -78,6 +83,7 @@ impl DBusProperty for StyleProperty {
             property::THEME_NAME => Ok(Self::ThemeName(value.to_string())),
             property::NAMED_COLORS => NamedColors::from_str(value).map(Self::NamedColors).map_err(|_| invalid(property::NAMED_COLORS)),
             property::KNOWN_COLOR_NAMES => Ok(Self::KnownColorNames(value.parse().unwrap_or_default())),
+            property::SUPPORTED_PROPERTIES => Ok(Self::SupportedProperties(value.parse().unwrap_or_default())),
             _ => Err(InvalidStyleProperty::UnknownName(property_name.as_str().to_string())),
         }
     }
@@ -96,6 +102,7 @@ impl DBusVariantProperty for StyleProperty {
             property::THEME_NAME => Self::ThemeName(value.text()?),
             property::NAMED_COLORS => Self::NamedColors(NamedColors::try_from(value).ok()?),
             property::KNOWN_COLOR_NAMES => Self::KnownColorNames(KnownColorNames::try_from(value).ok()?),
+            property::SUPPORTED_PROPERTIES => Self::SupportedProperties(SupportedProperties::try_from(value).ok()?),
             _ => return None,
         })
     }
@@ -135,6 +142,7 @@ impl Display for StyleProperty {
             Self::ThemeName(name) => name.fmt(f),
             Self::NamedColors(colors) => colors.fmt(f),
             Self::KnownColorNames(names) => names.fmt(f),
+            Self::SupportedProperties(names) => names.fmt(f),
         }
     }
 }
@@ -182,5 +190,6 @@ mod tests {
         assert!(StyleProperty::ThemeName("Adwaita".to_string()).is_writable());
         assert!(StyleProperty::NamedColors(NamedColors::default()).is_writable());
         assert!(!StyleProperty::KnownColorNames(KnownColorNames::default()).is_writable());
+        assert!(!StyleProperty::SupportedProperties(SupportedProperties::default()).is_writable());
     }
 }

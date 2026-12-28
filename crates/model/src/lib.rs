@@ -20,6 +20,7 @@ mod style_capabilities;
 mod style_config;
 mod style_property;
 mod style_report;
+mod supported_properties;
 mod unknown_color_scheme;
 
 pub use color_scheme::ColorScheme;
@@ -32,4 +33,5 @@ pub use style_capabilities::StyleCapabilities;
 pub use style_config::StyleConfig;
 pub use style_property::StyleProperty;
 pub use style_report::StyleReport;
+pub use supported_properties::SupportedProperties;
 pub use unknown_color_scheme::UnknownColorScheme;

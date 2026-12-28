@@ -25,3 +25,9 @@ pub const NAMED_COLORS: PspecName<'static> = PspecName::new("named-colors");
 /// `io.smearor.Style1` contract maps `KnownColorNames` onto. There is
 /// no real pspec (the vocabulary is static), so `watch` never sees it.
 pub const KNOWN_COLOR_NAMES: PspecName<'static> = PspecName::new("known-color-names");
+
+/// `supported-properties` - the canonical notify name the
+/// `io.smearor.Style1` contract maps `SupportedProperties` onto.
+/// There is no real pspec (the declaration is static per backend), so
+/// `watch` never sees it.
+pub const SUPPORTED_PROPERTIES: PspecName<'static> = PspecName::new("supported-properties");

@@ -82,7 +82,7 @@ impl StyleMethod {
                 StyleProperty::ColorScheme => "expected (scheme: s)",
                 StyleProperty::ThemeName => "expected (name: s)",
                 StyleProperty::NamedColors => "expected (colors: a{ss})",
-                StyleProperty::KnownColorNames => "KnownColorNames is read-only",
+                StyleProperty::KnownColorNames | StyleProperty::SupportedProperties => "property is read-only",
             },
             Self::Get(_) => "expected ()",
         };
@@ -100,7 +100,7 @@ impl FromStr for StyleMethod {
             "ClearNamedColors" => Ok(Self::ClearNamedColors),
             _ => name
                 .strip_prefix("Set")
-                .and_then(|property| StyleProperty::from_str(property).ok().map(Self::Set))
+                .and_then(|property| StyleProperty::from_str(property).ok().filter(StyleProperty::is_writable).map(Self::Set))
                 .or_else(|| {
                     name.strip_prefix("Get")
                         .and_then(|property| StyleProperty::from_str(property).ok().map(Self::Get))
