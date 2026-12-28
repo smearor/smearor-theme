@@ -80,6 +80,11 @@ pub trait StyleBackend: Debug {
     /// the typed `PspecName` of every changed property. The return value
     /// is a drop-guard disconnecting the watch; `None` means the backend
     /// never reports spontaneous changes.
+    ///
+    /// Notify rule: a backend whose *capabilities* change fires
+    /// `supported-properties`; a backend that reloads its named-color
+    /// vocabulary fires `known-color-names` alone - the caps do not
+    /// change with the vocabulary.
     fn watch(&self, callback: WatchCallback) -> Option<Box<dyn FnOnce()>> {
         let _ = callback;
         None
