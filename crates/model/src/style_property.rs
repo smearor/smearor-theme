@@ -121,7 +121,7 @@ impl TryFrom<&zbus::OwnedVariant> for KnownColorNames {
         use smearor_commons_dbus::VariantExt;
         value
             .strings()
-            .map(|names| KnownColorNames::from(names.into_iter().map(NamedColor::from).collect()))
+            .map(|names| KnownColorNames::from(names.into_iter().map(NamedColor::from).collect::<Vec<_>>()))
             .ok_or(zbus::Error::IncorrectType)
     }
 }

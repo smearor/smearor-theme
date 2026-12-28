@@ -17,7 +17,10 @@
 //! `named-colors`), so the `smearor-theme-dbus` companion crate can
 //! forward `notify` signals to `io.smearor.Style1`.
 
+pub mod backend;
 pub mod theme;
 
+pub use crate::backend::StyleBackend;
+pub use crate::backend::WatchCallback;
 pub use crate::theme::theme::ThemeControl;
 pub use crate::theme::theme::ThemeError;
