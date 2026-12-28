@@ -20,3 +20,8 @@ pub const THEME_NAME: PspecName<'static> = PspecName::new("theme-name");
 /// emitted as `@define-color` and `:root` rules by the control's
 /// provider.
 pub const NAMED_COLORS: PspecName<'static> = PspecName::new("named-colors");
+
+/// `known-color-names` - the canonical notify name the
+/// `io.smearor.Style1` contract maps `KnownColorNames` onto. There is
+/// no real pspec (the vocabulary is static), so `watch` never sees it.
+pub const KNOWN_COLOR_NAMES: PspecName<'static> = PspecName::new("known-color-names");

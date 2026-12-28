@@ -1,5 +1,5 @@
 use crate::property::StyleProperty;
-use smearor_theme::ThemeControl;
+use smearor_theme::StyleBackend;
 use std::env;
 use tracing::warn;
 
@@ -32,6 +32,7 @@ impl EnvironmentOverrides {
     fn from_lookup(lookup: impl Fn(&'static str) -> Option<String>) -> Self {
         let values = StyleProperty::ALL
             .iter()
+            .filter(|property| property.is_writable())
             .filter_map(|property| lookup(property.env_name()).map(|raw| (*property, raw)))
             .collect();
         Self { values }
@@ -42,10 +43,10 @@ impl EnvironmentOverrides {
         self.values.is_empty()
     }
 
-    /// Applies every collected value to `control` through the property's
+    /// Applies every collected value to `backend` through the property's
     /// setter - the same path a D-Bus `Properties.Set` takes. Unparsable
     /// values are dropped with a warning.
-    pub fn apply(&self, control: &ThemeControl) {
+    pub fn apply(&self, backend: &dyn StyleBackend) {
         for (property, raw) in &self.values {
             let Some(variant) = property.parse_env(raw) else {
                 warn!(
@@ -56,7 +57,7 @@ impl EnvironmentOverrides {
                 );
                 continue;
             };
-            if !property.set(control, &variant) {
+            if !property.set(backend, &variant) {
                 warn!(property = property.dbus_name().as_str(), value = raw, "ignoring rejected style env override");
             }
         }
@@ -89,7 +90,7 @@ mod tests {
 
     #[test]
     fn env_names_share_the_prefix() {
-        for property in StyleProperty::ALL {
+        for property in StyleProperty::ALL.iter().filter(|property| property.is_writable()) {
             assert!(property.env_name().starts_with(ENV_PREFIX));
         }
     }

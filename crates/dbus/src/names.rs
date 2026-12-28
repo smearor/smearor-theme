@@ -57,8 +57,11 @@ mod tests {
         for property in StyleProperty::ALL {
             let name = property.dbus_name();
             assert!(interface.lookup_property(name.as_str()).is_some(), "missing property {name}");
-            for method in [format!("Set{name}"), format!("Get{name}")] {
-                assert!(interface.lookup_method(&method).is_some(), "missing method {method}");
+            // The read-only `KnownColorNames` declares no `Set`/`Get` pair.
+            if property.is_writable() {
+                for method in [format!("Set{name}"), format!("Get{name}")] {
+                    assert!(interface.lookup_method(&method).is_some(), "missing method {method}");
+                }
             }
         }
         // And the other direction: the declared names the service will

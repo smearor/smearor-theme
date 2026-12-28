@@ -2,13 +2,14 @@ use crate::property::StyleProperty;
 use crate::unknown_method::UnknownMethod;
 use glib::Variant;
 use gtk4::gio::DBusMethodInvocation;
+use smearor_commons_color::NamedColor;
 use smearor_commons_contract::well_known::ERROR_INVALID_ARGS;
-use smearor_theme::ThemeControl;
+use smearor_theme::StyleBackend;
 use std::str::FromStr;
 
 /// A method declared by `io.smearor.Style1` (see
 /// `io.smearor.Style1.xml`). Beyond the named-color convenience calls,
-/// every property `X` of the interface is reachable through a
+/// every writable property `X` of the interface is reachable through a
 /// `SetX`/`GetX` method pair - `SetColorScheme`/`GetColorScheme` are
 /// simply the `ColorScheme`-property instances of that scheme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,31 +31,34 @@ pub(crate) enum StyleMethod {
 }
 
 impl StyleMethod {
-    /// Dispatches the call against `control` and replies on `invocation`.
-    /// Parameter mismatches are answered with
+    /// Dispatches the call against `backend` and replies on `invocation`.
+    /// Parameter mismatches and rejected writes are answered with
     /// `org.freedesktop.DBus.Error.InvalidArgs`.
-    pub(crate) fn dispatch(&self, control: &ThemeControl, parameters: &Variant, invocation: DBusMethodInvocation) {
+    pub(crate) fn dispatch(&self, backend: &dyn StyleBackend, parameters: &Variant, invocation: DBusMethodInvocation) {
         match self {
             Self::SetNamedColor => match parameters.get::<(String, String)>() {
-                Some((name, color)) => match control.set_named_color(&name, &color) {
-                    Ok(()) => invocation.return_value(None),
-                    Err(error) => invocation.return_dbus_error(ERROR_INVALID_ARGS, &error.to_string()),
-                },
+                Some((name, color)) => {
+                    if backend.apply_named_color(&NamedColor::from(name), &color) {
+                        invocation.return_value(None);
+                    } else {
+                        self.invalid_args(invocation);
+                    }
+                }
                 None => self.invalid_args(invocation),
             },
             Self::UnsetNamedColor => match parameters.get::<(String,)>() {
                 Some((name,)) => {
-                    control.unset_named_color(&name);
+                    backend.unset_named_color(&NamedColor::from(name));
                     invocation.return_value(None);
                 }
                 None => self.invalid_args(invocation),
             },
             Self::ClearNamedColors => {
-                control.clear_named_colors();
+                backend.clear_named_colors();
                 invocation.return_value(None);
             }
             Self::Set(property) => {
-                let valid = parameters.n_children() == 1 && property.set(control, &parameters.child_value(0));
+                let valid = parameters.n_children() == 1 && property.set(backend, &parameters.child_value(0));
                 if valid {
                     invocation.return_value(None);
                 } else {
@@ -62,7 +66,7 @@ impl StyleMethod {
                 }
             }
             Self::Get(property) => {
-                let result = Variant::tuple_from_iter([property.variant(control)]);
+                let result = Variant::tuple_from_iter([property.variant(backend)]);
                 invocation.return_value(Some(&result));
             }
         }
@@ -78,6 +82,7 @@ impl StyleMethod {
                 StyleProperty::ColorScheme => "expected (scheme: s)",
                 StyleProperty::ThemeName => "expected (name: s)",
                 StyleProperty::NamedColors => "expected (colors: a{ss})",
+                StyleProperty::KnownColorNames => "KnownColorNames is read-only",
             },
             Self::Get(_) => "expected ()",
         };

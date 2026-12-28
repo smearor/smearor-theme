@@ -4,11 +4,11 @@ use crate::unknown_property::UnknownProperty;
 use glib::Variant;
 use glib::prelude::*;
 use smearor_commons_color::NamedColor;
+use smearor_commons_contract::ContractCapabilities;
 use smearor_commons_contract::DBusPropertyName;
 use smearor_commons_contract::PspecName;
 use smearor_commons_daemon::glib_forward::Contract;
-use smearor_commons_daemon::glib_forward::GlibContract;
-use smearor_theme::ThemeControl;
+use smearor_theme::StyleBackend;
 use smearor_theme::theme::property_name;
 use smearor_theme_model::ColorScheme;
 use smearor_theme_model::NamedColors;
@@ -18,8 +18,10 @@ use std::collections::BTreeMap;
 use std::str::FromStr;
 
 /// A property declared by `io.smearor.Style1` (see
-/// `io.smearor.Style1.xml`). All of them mirror GObject properties on the
-/// `ThemeControl`, so `notify` forwarding picks up every change path.
+/// `io.smearor.Style1.xml`). Reads and writes dispatch onto a
+/// [`StyleBackend`] - a `ThemeControl` or an engine-side implementation;
+/// the backend's [`StyleCapabilities`](smearor_theme_model::StyleCapabilities)
+/// gate which properties get declared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StyleProperty {
     /// `ColorScheme` (s, readwrite) - `default`, `prefer-light`,
@@ -31,12 +33,15 @@ pub(crate) enum StyleProperty {
     /// `NamedColors` (a{ss}, readwrite) - `name -> CSS color` overrides;
     /// setting replaces the whole map.
     NamedColors,
+    /// `KnownColorNames` (as, read-only) - the named-color slots the
+    /// backend honors; reports the vocabulary, never writable.
+    KnownColorNames,
 }
 
 impl StyleProperty {
     /// Every declared property - the lookup table `FromStr`,
     /// `from_pspec_name` and the XML-parity test share.
-    pub(crate) const ALL: &'static [Self] = &[Self::ColorScheme, Self::ThemeName, Self::NamedColors];
+    pub(crate) const ALL: &'static [Self] = &[Self::ColorScheme, Self::ThemeName, Self::NamedColors, Self::KnownColorNames];
 
     /// The D-Bus property name declared in the interface XML.
     pub(crate) fn dbus_name(&self) -> DBusPropertyName<'static> {
@@ -44,74 +49,95 @@ impl StyleProperty {
             Self::ColorScheme => property::COLOR_SCHEME,
             Self::ThemeName => property::THEME_NAME,
             Self::NamedColors => property::NAMED_COLORS,
+            Self::KnownColorNames => property::KNOWN_COLOR_NAMES,
         }
+    }
+
+    /// Whether `Properties.Set`/`SetX`/`IO_SMEAROR_STYLE_*` injection
+    /// may write the property - `false` only for `KnownColorNames`.
+    pub(crate) fn is_writable(&self) -> bool {
+        !matches!(self, Self::KnownColorNames)
     }
 
     /// The GObject property name emitted by `notify` -
     /// `smearor_theme::theme::property_name`, kebab-case on the
-    /// `ThemeControl`.
+    /// `ThemeControl`. `KnownColorNames` has no real pspec - the
+    /// vocabulary is static, `watch` never sees it.
     fn pspec_name(&self) -> PspecName<'static> {
         match self {
             Self::ColorScheme => property_name::COLOR_SCHEME,
             Self::ThemeName => property_name::THEME_NAME,
             Self::NamedColors => property_name::NAMED_COLORS,
+            Self::KnownColorNames => property_name::KNOWN_COLOR_NAMES,
         }
     }
 
     /// Environment variable the process manager injects for this
     /// property at spawn - the shared `smearor_theme_model::env` names
     /// (`IO_SMEAROR_STYLE_COLOR_SCHEME`, `IO_SMEAROR_STYLE_THEME_NAME`,
-    /// `IO_SMEAROR_STYLE_NAMED_COLORS`).
+    /// `IO_SMEAROR_STYLE_NAMED_COLORS`). `KnownColorNames` is read-only
+    /// and has no variable.
     pub(crate) fn env_name(&self) -> &'static str {
         match self {
             Self::ColorScheme => env::IO_SMEAROR_STYLE_COLOR_SCHEME,
             Self::ThemeName => env::IO_SMEAROR_STYLE_THEME_NAME,
             Self::NamedColors => env::IO_SMEAROR_STYLE_NAMED_COLORS,
+            Self::KnownColorNames => "",
         }
     }
 
     /// Parses a `IO_SMEAROR_STYLE_*` environment value into the variant
-    /// `Self::set` consumes; `None` for unparsable input. `ThemeName`
-    /// accepts anything (empty string resets), `ColorScheme` uses the
-    /// scheme names, `NamedColors` takes `name=color;name2=color2` -
-    /// an empty value clears all overrides.
+    /// `Self::set` consumes; `None` for unparsable input and for the
+    /// read-only `KnownColorNames`. `ThemeName` accepts anything (empty
+    /// string resets), `ColorScheme` uses the scheme names,
+    /// `NamedColors` takes `name=color;name2=color2` - an empty value
+    /// clears all overrides.
     pub(crate) fn parse_env(&self, raw: &str) -> Option<Variant> {
         Some(match self {
             Self::ColorScheme => ColorScheme::from_str(raw).ok()?.to_string().to_variant(),
             Self::ThemeName => raw.to_variant(),
             Self::NamedColors => parse_env_named_colors(raw)?.to_variant(),
+            Self::KnownColorNames => return None,
         })
     }
 
-    /// Current value as a D-Bus variant, read from `control`.
-    pub(crate) fn variant(&self, control: &ThemeControl) -> Variant {
+    /// Current value as a D-Bus variant, read live from `backend` -
+    /// the shared dispatch for `Get`, `GetAll` and `PropertiesChanged`
+    /// (as [`BackendSource`](crate::backend_source::BackendSource)'s
+    /// `ContractSource` impl).
+    pub(crate) fn variant(&self, backend: &dyn StyleBackend) -> Variant {
         match self {
-            Self::ColorScheme => control.color_scheme().to_string().to_variant(),
-            Self::ThemeName => control.theme_name().unwrap_or_default().to_variant(),
-            Self::NamedColors => control.named_colors().to_variant(),
+            Self::ColorScheme => backend.color_scheme().to_string().to_variant(),
+            Self::ThemeName => backend.theme_name().to_variant(),
+            Self::NamedColors => backend.named_colors().as_map().to_variant(),
+            Self::KnownColorNames => backend.known_color_names().as_slice().to_vec().to_variant(),
         }
     }
 
-    /// Applies a `org.freedesktop.DBus.Properties.Set` call to `control`;
-    /// `false` when the variant does not match the declared type or
-    /// carries an unknown scheme name (gio reports `InvalidArgs` to the
-    /// caller).
-    pub(crate) fn set(&self, control: &ThemeControl, value: &Variant) -> bool {
+    /// Applies a `org.freedesktop.DBus.Properties.Set` call to `backend`;
+    /// `false` when the property is read-only (`KnownColorNames`), the
+    /// backend does not declare it, or the variant does not match the
+    /// declared type (gio reports `InvalidArgs` to the caller).
+    pub(crate) fn set(&self, backend: &dyn StyleBackend, value: &Variant) -> bool {
+        if !backend.capabilities().supports_property(self.dbus_name()) {
+            return false;
+        }
         match self {
+            Self::KnownColorNames => false,
             Self::ColorScheme => value.get::<String>().is_some_and(|v| {
                 let Ok(scheme) = v.parse::<ColorScheme>() else {
                     return false;
                 };
-                control.set_color_scheme(scheme);
+                backend.set_color_scheme(scheme);
                 true
             }),
             Self::ThemeName => value.get::<String>().is_some_and(|v| {
-                control.set_theme_name(if v.is_empty() { None } else { Some(v) });
+                backend.set_theme_name(if v.is_empty() { None } else { Some(v.as_str()) });
                 true
             }),
             Self::NamedColors => value
                 .get::<BTreeMap<NamedColor, String>>()
-                .is_some_and(|map| control.set_named_colors(map).is_ok()),
+                .is_some_and(|map| backend.set_named_colors(NamedColors::from(map))),
         }
     }
 }
@@ -133,12 +159,6 @@ impl Contract for StyleProperty {
 
     fn pspec_name(&self) -> PspecName<'static> {
         self.pspec_name()
-    }
-}
-
-impl GlibContract<ThemeControl> for StyleProperty {
-    fn variant(&self, source: &ThemeControl) -> Variant {
-        self.variant(source)
     }
 }
 
@@ -165,6 +185,7 @@ mod tests {
         assert_eq!(StyleProperty::from_str("ColorScheme"), Ok(StyleProperty::ColorScheme));
         assert_eq!(StyleProperty::from_str("ThemeName"), Ok(StyleProperty::ThemeName));
         assert_eq!(StyleProperty::from_str("NamedColors"), Ok(StyleProperty::NamedColors));
+        assert_eq!(StyleProperty::from_str("KnownColorNames"), Ok(StyleProperty::KnownColorNames));
     }
 
     #[test]
@@ -176,7 +197,7 @@ mod tests {
 
     #[test]
     fn env_names_share_the_prefix() {
-        for property in StyleProperty::ALL {
+        for property in StyleProperty::ALL.iter().filter(|property| property.is_writable()) {
             assert!(property.env_name().starts_with(ENV_PREFIX));
         }
     }
@@ -200,5 +221,6 @@ mod tests {
             assert!(StyleProperty::ColorScheme.parse_env(bad).is_none());
         }
         assert!(StyleProperty::NamedColors.parse_env("no-separator").is_none());
+        assert!(StyleProperty::KnownColorNames.parse_env("accent_color").is_none());
     }
 }
