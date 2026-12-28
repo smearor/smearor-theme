@@ -147,6 +147,7 @@ mod tests {
     use glib::prelude::*;
     use gtk4::gio;
     use gtk4::gio::DBusNodeInfo;
+    use smearor_commons_color::NamedColor;
     use smearor_commons_contract::ContractCapabilities;
     use smearor_commons_contract::PspecName;
     use smearor_commons_contract::well_known::PROPERTIES_INTERFACE;
@@ -156,6 +157,7 @@ mod tests {
     use smearor_theme::StyleBackend;
     use smearor_theme::WatchCallback;
     use smearor_theme::theme::property_name;
+    use smearor_theme_model::KnownColorNames;
     use smearor_theme_model::NamedColors;
     use smearor_theme_model::StyleCapabilities;
     use std::cell::RefCell;
@@ -165,12 +167,16 @@ mod tests {
     use std::time::Instant;
 
     /// A minimal `StyleBackend`: a `NamedColors` map in a cell,
-    /// `caps = NAMED_COLORS`, a captured `watch` callback the test
-    /// fires manually.
+    /// `caps = NAMED_COLORS`, its own slot vocabulary (`ghost`,
+    /// `board` - deliberately not libadwaita's) and a captured
+    /// `watch` callback the test fires manually.
     struct MockBackend {
         /// Current override map - `named_colors`/`set_named_colors`
         /// round-trips it.
         named_colors: RefCell<NamedColors>,
+        /// The slot names `apply_named_color` honors -
+        /// `known_color_names` mirrors it.
+        vocab: KnownColorNames,
         /// The callback `watch` was armed with, if any.
         watch_cb: RefCell<Option<WatchCallback>>,
     }
@@ -185,6 +191,7 @@ mod tests {
         fn default() -> Self {
             Self {
                 named_colors: RefCell::new(NamedColors::default()),
+                vocab: KnownColorNames::from(vec![NamedColor::new("ghost"), NamedColor::new("board")]),
                 watch_cb: RefCell::new(None),
             }
         }
@@ -208,6 +215,31 @@ mod tests {
         fn set_named_colors(&self, colors: NamedColors) -> bool {
             self.named_colors.replace(colors);
             true
+        }
+
+        fn apply_named_color(&self, name: &NamedColor, color: &str) -> bool {
+            if !self.vocab.as_slice().contains(name) {
+                return false;
+            }
+            let mut map = self.named_colors.borrow().clone().into_map();
+            map.insert(name.clone(), color.to_string());
+            self.named_colors.replace(NamedColors::from(map));
+            true
+        }
+
+        fn unset_named_color(&self, name: &NamedColor) {
+            let mut map = self.named_colors.borrow().clone().into_map();
+            if map.remove(name).is_some() {
+                self.named_colors.replace(NamedColors::from(map));
+            }
+        }
+
+        fn clear_named_colors(&self) {
+            self.named_colors.replace(NamedColors::default());
+        }
+
+        fn known_color_names(&self) -> KnownColorNames {
+            self.vocab.clone()
         }
 
         fn capabilities(&self) -> StyleCapabilities {
@@ -251,6 +283,51 @@ mod tests {
         let map = std::collections::BTreeMap::from([(smearor_commons_color::NamedColor::new("accent_color"), "#ff0000".to_string())]);
         assert!(StyleProperty::NamedColors.set(&backend, &map.to_variant()));
         assert_eq!(backend.named_colors().as_map().get("accent_color").map(String::as_str), Some("#ff0000"));
+    }
+
+    /// `interface_xml(ALL)` returns the canonical document unchanged -
+    /// the fast path every full-capability backend takes.
+    #[test]
+    fn all_capabilities_return_the_canonical_xml() {
+        let xml = StyleCapabilities::ALL.interface_xml(INTERFACE_XML);
+        assert!(matches!(xml, std::borrow::Cow::Borrowed(_)));
+        assert_eq!(xml.as_ref(), INTERFACE_XML);
+    }
+
+    /// A backend with its own vocabulary: declared names are applied,
+    /// unknown ones rejected - the `SetNamedColor` dispatch maps the
+    /// `false` to `InvalidArgs`.
+    #[test]
+    fn vocabulary_gates_apply_named_color() {
+        let backend = MockBackend::default();
+        assert!(backend.apply_named_color(&NamedColor::new("ghost"), "#ffffff"));
+        assert_eq!(backend.named_colors().as_map().get("ghost").map(String::as_str), Some("#ffffff"));
+        assert!(!backend.apply_named_color(&NamedColor::new("accent_color"), "#ffffff"));
+        assert!(!backend.named_colors().as_map().contains_key("accent_color"));
+    }
+
+    /// `UnsetNamedColor`/`ClearNamedColors` update the map the same
+    /// way their dispatch arms report success.
+    #[test]
+    fn unset_and_clear_update_the_map() {
+        let backend = MockBackend::default();
+        backend.apply_named_color(&NamedColor::new("ghost"), "#ffffff");
+        backend.unset_named_color(&NamedColor::new("ghost"));
+        assert!(backend.named_colors().is_empty());
+        backend.apply_named_color(&NamedColor::new("board"), "#000000");
+        backend.clear_named_colors();
+        assert!(backend.named_colors().is_empty());
+    }
+
+    /// `GetAll` serves the declared vocabulary: `KnownColorNames`
+    /// reads back as an `as` of the backend's slots - and stays
+    /// read-only through the `Set` path.
+    #[test]
+    fn known_color_names_reads_back_and_stays_read_only() {
+        let backend = MockBackend::default();
+        let variant = StyleProperty::KnownColorNames.variant(&backend);
+        assert_eq!(variant.get::<Vec<String>>(), Some(vec!["ghost".to_string(), "board".to_string()]));
+        assert!(!StyleProperty::KnownColorNames.set(&backend, &variant));
     }
 
     /// `watch`-driven `PropertiesChanged` on a real session bus; skipped
