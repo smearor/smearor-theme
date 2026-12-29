@@ -1486,6 +1486,7 @@ dependencies = [
  "smearor-commons-color",
  "smearor-commons-contract",
  "smearor-commons-dbus",
+ "smearor-theme-model",
  "thiserror",
  "zbus",
 ]

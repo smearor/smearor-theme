@@ -192,4 +192,19 @@ mod tests {
         assert!(!StyleProperty::KnownColorNames(KnownColorNames::default()).is_writable());
         assert!(!StyleProperty::SupportedProperties(SupportedProperties::default()).is_writable());
     }
+
+    /// The `a{ss}`/`as` wire forms decode through `TryFrom`.
+    #[cfg(feature = "zbus")]
+    #[test]
+    fn try_from_decodes_the_wire_forms() {
+        let map = zbus::Variant::from(std::collections::HashMap::from([("accent".to_string(), "#ff0000".to_string())]));
+        let owned = zbus::OwnedVariant::try_from(map).expect("owned variant");
+        let colors = NamedColors::try_from(&owned).expect("a{ss} decodes");
+        assert_eq!(colors.as_map().get(&NamedColor::new("accent")).map(String::as_str), Some("#ff0000"));
+
+        let names = zbus::Variant::from(vec!["accent_color", "board"]);
+        let owned = zbus::OwnedVariant::try_from(names).expect("owned variant");
+        let known = KnownColorNames::try_from(&owned).expect("as decodes");
+        assert_eq!(known.as_slice(), &[NamedColor::new("accent_color"), NamedColor::new("board")]);
+    }
 }

@@ -330,6 +330,21 @@ mod tests {
         assert!(!StyleProperty::KnownColorNames.set(&backend, &variant));
     }
 
+    /// `GetAll`/`Get` on `SupportedProperties` answers exactly the
+    /// names the backend declares - capability bits plus the
+    /// always-declared meta-info.
+    #[test]
+    fn supported_properties_reports_the_declared_names() {
+        let backend = MockBackend::default();
+        let variant = StyleProperty::SupportedProperties.variant(&backend);
+        assert_eq!(
+            variant.get::<Vec<String>>(),
+            Some(vec!["NamedColors".to_string(), "KnownColorNames".to_string(), "SupportedProperties".to_string()])
+        );
+        // And stays read-only.
+        assert!(!StyleProperty::SupportedProperties.set(&backend, &variant));
+    }
+
     /// `watch`-driven `PropertiesChanged` on a real session bus; skipped
     /// when no bus is reachable (CI, sandboxes).
     #[test]
