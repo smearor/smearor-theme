@@ -1,14 +1,29 @@
 # Quick Start
 
+This page wires `smearor-theme` into a GTK4 application: one control
+object with a `USER`-priority CSS provider, one service serving the
+D-Bus contract.
+
+## Add the crates
+
+```toml
+[dependencies]
+smearor-theme       = "0.2"
+smearor-theme-dbus  = "0.2"
+smearor-theme-model = "0.2"
+```
+
+## Create the control
+
 Create a `ThemeControl`, apply app defaults, let environment overrides
 win, and register the D-Bus service:
 
 ```rust,no_run
 # use gtk4::prelude::*;
 use smearor_theme::ThemeControl;
-use smearor_theme::ThemeScheme;
 use smearor_theme_dbus::EnvironmentOverrides;
 use smearor_theme_dbus::StyleService;
+use smearor_theme_model::ColorScheme;
 
 fn build_ui(application: &libadwaita::Application) {
     let control = ThemeControl::new();
@@ -19,7 +34,7 @@ fn build_ui(application: &libadwaita::Application) {
     }
 
     // App defaults first, environment overrides win.
-    control.set_color_scheme(ThemeScheme::Default);
+    control.set_color_scheme(ColorScheme::Default);
     EnvironmentOverrides::from_env().apply(&control);
 
     if let Some(service) = StyleService::register_for_application(application, &control) {
@@ -29,7 +44,7 @@ fn build_ui(application: &libadwaita::Application) {
 }
 ```
 
-Then drive it at runtime - see [D-Bus Control](dbus.md):
+Then drive it at runtime - see [The D-Bus Service](service.md):
 
 ```sh
 gdbus call --session --dest <app-id> --object-path /io/smearor/Style \
@@ -45,7 +60,7 @@ gdbus call --session --dest <app-id> --object-path /io/smearor/Style \
 emits `notify`:
 
 ```rust,no_run
-control.set_color_scheme(ThemeScheme::PreferDark);
+control.set_color_scheme(ColorScheme::PreferDark);
 control.set_theme_name(Some("Adwaita-dark".to_string()));
 control.set_named_color("window_bg_color", "#202020")?;
 control.connect_notify_local(Some("named-colors"), |control, _| {

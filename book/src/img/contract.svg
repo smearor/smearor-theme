@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 330" font-family="'Source Code Pro',ui-monospace,monospace">
+  <rect width="660" height="330" rx="14" fill="#0a0e16" stroke="#1c2433"/>
+
+  <text x="330" y="36" fill="#8b98ad" font-size="11" letter-spacing="2" text-anchor="middle">IO.SMEAROR.STYLE1 AT /IO/SMEAROR/STYLE — 5 PROPERTIES</text>
+
+  <!-- writable group -->
+  <rect x="30" y="55" width="600" height="150" rx="10" fill="#10151f" stroke="#00a1e4"/>
+  <text x="48" y="78" fill="#00a1e4" font-size="10.5" letter-spacing="1.5">DESIRED STATE — readwrite · Get*/Set* · one env var each</text>
+
+  <g font-size="10.5">
+    <text x="50" y="108" fill="#e8ecf4">ColorScheme</text>
+    <text x="195" y="108" fill="#5a6577">s</text>
+    <text x="50" y="123" fill="#5a6577" font-size="8.5">IO_SMEAROR_STYLE_<tspan fill="#00a1e4">COLOR_SCHEME</tspan></text>
+
+    <text x="50" y="147" fill="#e8ecf4">ThemeName</text>
+    <text x="195" y="147" fill="#5a6577">s</text>
+    <text x="50" y="162" fill="#5a6577" font-size="8.5">IO_SMEAROR_STYLE_<tspan fill="#00a1e4">THEME_NAME</tspan></text>
+
+    <text x="50" y="186" fill="#e8ecf4">NamedColors</text>
+    <text x="195" y="186" fill="#5a6577">a{ss}</text>
+    <text x="50" y="201" fill="#5a6577" font-size="8.5">IO_SMEAROR_STYLE_<tspan fill="#00a1e4">NAMED_COLORS</tspan></text>
+  </g>
+
+  <!-- convenience methods note -->
+  <g font-size="9.5" fill="#8b98ad">
+    <text x="355" y="108" fill="#dc0073" letter-spacing="1">+ NAMED-COLOR METHODS</text>
+    <text x="355" y="130">SetNamedColor(s name, s color)</text>
+    <text x="355" y="148">UnsetNamedColor(s name)</text>
+    <text x="355" y="166">ClearNamedColors()</text>
+    <text x="355" y="192" fill="#5a6577" font-size="8.5">single-entry edits — no a{ss} payload needed</text>
+  </g>
+
+  <!-- meta group -->
+  <rect x="30" y="220" width="600" height="80" rx="10" fill="#10151f" stroke="#04e762"/>
+  <text x="48" y="243" fill="#04e762" font-size="10.5" letter-spacing="1.5">META — read-only · served by every backend</text>
+
+  <g font-size="10.5">
+    <text x="50" y="270" fill="#e8ecf4">KnownColorNames</text>
+    <text x="195" y="270" fill="#5a6577">as</text>
+    <text x="50" y="285" fill="#5a6577" font-size="8.5">the named-color slots the backend honors</text>
+
+    <text x="355" y="270" fill="#e8ecf4">SupportedProperties</text>
+    <text x="530" y="270" fill="#5a6577">as</text>
+    <text x="355" y="285" fill="#5a6577" font-size="8.5">the properties the backend declares</text>
+  </g>
+</svg>

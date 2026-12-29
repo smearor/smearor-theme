@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 320" font-family="'Source Code Pro',ui-monospace,monospace">
+  <rect width="660" height="320" rx="14" fill="#0a0e16" stroke="#1c2433"/>
+
+  <text x="330" y="36" fill="#8b98ad" font-size="11" letter-spacing="2" text-anchor="middle">ONE PROVIDER RELOAD — EVERY CONSUMER RE-RESOLVES</text>
+
+  <defs>
+    <marker id="cascadeArrowBlue" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 z" fill="#00a1e4"/>
+    </marker>
+    <marker id="cascadeArrowPink" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 z" fill="#dc0073"/>
+    </marker>
+  </defs>
+
+  <!-- emitted declarations -->
+  <rect x="30" y="62" width="280" height="110" rx="10" fill="#10151f" stroke="#f5b700"/>
+  <text x="48" y="85" fill="#f5b700" font-size="10.5" letter-spacing="1.5">EMITTED PER OVERRIDE</text>
+  <g font-size="9.5">
+    <text x="48" y="112" fill="#e8ecf4">@define-color accent_color</text>
+    <text x="48" y="128" fill="#e8ecf4">  #dc0073;</text>
+    <text x="48" y="152" fill="#e8ecf4">:root { --accent-color:</text>
+    <text x="48" y="168" fill="#e8ecf4">  #dc0073; }</text>
+  </g>
+  <text x="48" y="200" fill="#5a6577" font-size="8.5">_ becomes - in the variable name</text>
+
+  <!-- provider -->
+  <rect x="350" y="62" width="280" height="64" rx="10" fill="#161c28" stroke="#89fc00"/>
+  <text x="490" y="88" fill="#89fc00" font-size="10.5" text-anchor="middle" letter-spacing="1">USER-PRIORITY CssProvider</text>
+  <text x="490" y="108" fill="#8b98ad" font-size="9" text-anchor="middle">one load_from_string per change</text>
+
+  <line x1="310" y1="95" x2="346" y2="95" stroke="#89fc00" stroke-width="2" marker-end="url(#cascadeArrowBlue)"/>
+
+  <!-- consumers -->
+  <rect x="350" y="150" width="280" height="120" rx="10" fill="#10151f" stroke="#1c2433"/>
+  <text x="368" y="173" fill="#8b98ad" font-size="10" letter-spacing="1.5">RE-RESOLVED CONSUMERS</text>
+  <g font-size="9.5">
+    <text x="368" y="200" fill="#00a1e4">@accent_color consumers</text>
+    <text x="368" y="216" fill="#5a6577" font-size="8.5">lookup_color · theme · app CSS</text>
+    <text x="368" y="244" fill="#dc0073">var(--accent-color) consumers</text>
+    <text x="368" y="260" fill="#5a6577" font-size="8.5">libadwaita :root custom properties</text>
+  </g>
+
+  <line x1="490" y1="126" x2="490" y2="146" stroke="#00a1e4" stroke-width="2" marker-end="url(#cascadeArrowBlue)"/>
+  <line x1="310" y1="230" x2="346" y2="210" stroke="#dc0073" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#cascadeArrowPink)"/>
+
+  <text x="170" y="250" fill="#5a6577" font-size="8.5" text-anchor="middle">chained @define-color and</text>
+  <text x="170" y="263" fill="#5a6577" font-size="8.5" text-anchor="middle">color-mix() referencing the name</text>
+  <text x="170" y="276" fill="#5a6577" font-size="8.5" text-anchor="middle">recompute automatically</text>
+
+  <text x="330" y="303" fill="#8b98ad" font-size="10.5" text-anchor="middle">both declaration forms — @name lookups and var(--name) consumers update alike</text>
+</svg>

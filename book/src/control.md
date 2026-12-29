@@ -9,7 +9,7 @@ theme and application providers.
 
 | Property | Type | Description |
 |---|---|---|
-| `color-scheme` | enum `ThemeScheme` | `default`, `prefer-light`, `prefer-dark`, `force-light`, `force-dark` |
+| `color-scheme` | enum `ColorScheme` | `default`, `prefer-light`, `prefer-dark`, `force-light`, `force-dark` |
 | `theme-name` | nullable `s` | requested `gtk-theme-name`; `None` keeps the GTK default |
 | `named-colors` | variant `a{ss}` | `name -> normalized CSS color` overrides |
 
@@ -24,7 +24,10 @@ push to GTK:
 
 Because the state lives in properties, `connect_notify_local` observes
 every change path - and the `io.smearor.Style1` service forwards it as
-debounced `PropertiesChanged`.
+debounced `PropertiesChanged`. The GObject names live in
+`smearor_theme::theme::property_name` (`COLOR_SCHEME`, `THEME_NAME`,
+`NAMED_COLORS`), so specs, setters and `notify` subscriptions share one
+literal.
 
 ## Named-color API
 
@@ -40,7 +43,22 @@ control.css();                                         // emitted block
 Colors are validated through `smearor-commons-color`'s `Color<f64>`
 parser (hex, `rgb()`/`rgba()`, `hsl()`/`hsla()`, CSS named colors - the
 same vocabulary `io.smearor.Surface1` speaks) and stored in canonical
-`#rrggbb[aa]` form. Names must match `[a-zA-Z_-][a-zA-Z0-9_-]*`.
+`#rrggbb[aa]` form. Names must match `[a-zA-Z_-][a-zA-Z0-9_-]*` and are
+carried as `NamedColor`s - the map is a
+`BTreeMap<NamedColor, String>`.
+
+## StyleBackend implementation
+
+`ThemeControl` implements [`StyleBackend`](backend.md) with
+`StyleCapabilities::ALL`: the getter/setter pairs map onto the GObject
+properties, `known_color_names` reports the full GTK/libadwaita
+`@define-color` vocabulary (tracked against libadwaita 1.9), and `watch`
+arms `connect_notify_local` over all pspecs. Serving the control on
+D-Bus needs no adapter:
+
+```rust,no_run
+let service = StyleService::register_for_application(&application, &control);
+```
 
 ## Provider lifecycle
 

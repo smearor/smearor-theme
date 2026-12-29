@@ -24,7 +24,7 @@ theme from another process, including `IO_SMEAROR_STYLE_*` spawn-time
 configuration.
 
 ```sh
-cargo run -p smearor-theme-dbus --example remote_control
+cargo run -p smearor-theme-dbus --features smearor-theme/adwaita --example remote_control
 
 gdbus call --session --dest io.smearor.theme.dbus_demo \
     --object-path /io/smearor/Style \

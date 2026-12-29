@@ -1,12 +1,16 @@
 # D-Bus interface `io.smearor.Style1`
 
-Live theme control driven by
+Live theme control driven by a
+[`StyleBackend`](crates/theme/src/backend.rs) — typically
 [`ThemeControl`](crates/theme/src/theme/theme.rs) from the
-`smearor-theme` crate — color scheme, theme name and named-color
+`smearor-theme` crate: color scheme, theme name and named-color
 overrides via a `USER`-priority `GtkCssProvider`. Served by the
 `smearor-theme-dbus` crate
 ([`StyleService`](crates/dbus/src/service.rs)) on the host application's
-own D-Bus connection.
+own D-Bus connection. The served surface is filtered through the
+backend's `StyleCapabilities`, so a partial backend declares only what
+it honors (`KnownColorNames`/`SupportedProperties` are always
+declared).
 
 | | |
 |---|---|
@@ -35,15 +39,21 @@ the targeted convenience calls for single-entry map edits.
 
 ## Properties
 
-All `ThemeControl` state is exposed as read-write properties. Color
-values travel as strings - they accept the `io.smearor.*` vocabulary on
-write and read back as canonical hex strings.
+The writable properties carry the requested style state; the two
+read-only meta properties report what the serving backend declares.
+Color values travel as strings - they accept the `io.smearor.*`
+vocabulary on write and read back as canonical hex strings.
 
 | Property | Type | Access | Description |
 |---|---|---|---|
 | `ColorScheme` | `s` | readwrite | `default` / `prefer-light` / `prefer-dark` / `force-light` / `force-dark`. |
 | `ThemeName` | `s` | readwrite | Requested `gtk-theme-name`; `''` = unset. |
 | `NamedColors` | `a{ss}` | readwrite | `name -> CSS color` overrides; setting replaces the whole map. |
+| `KnownColorNames` | `as` | read | Named-color slots the backend honors in `NamedColors`/`SetNamedColor`. `ThemeControl` reports the GTK/libadwaita `@define-color` vocabulary (tracked against libadwaita 1.9). |
+| `SupportedProperties` | `as` | read | Property names the backend declares - the capability-filtered contract surface. |
+
+The meta properties answer through `org.freedesktop.DBus.Properties.Get`/
+`GetAll` and declare no `Set*`/`Get*` convenience methods of their own.
 
 ## Signals
 
