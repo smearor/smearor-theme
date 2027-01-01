@@ -14,9 +14,15 @@ use std::str::FromStr;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "async-graphql", derive(async_graphql::NewType))]
 pub struct ThemeName(String);
 
 impl ThemeName {
+    /// Wraps name text - `String` or `&str`.
+    pub fn new(name: impl Into<String>) -> Self {
+        Self(name.into())
+    }
+
     /// The name text.
     pub fn as_str(&self) -> &str {
         &self.0
@@ -34,21 +40,9 @@ impl ThemeName {
     }
 }
 
-impl From<String> for ThemeName {
-    fn from(name: String) -> Self {
-        Self(name)
-    }
-}
-
 impl From<&str> for ThemeName {
     fn from(name: &str) -> Self {
         Self(name.to_string())
-    }
-}
-
-impl From<ThemeName> for String {
-    fn from(name: ThemeName) -> Self {
-        name.0
     }
 }
 
@@ -90,8 +84,8 @@ mod tests {
 
     #[test]
     fn string_conversions_round_trip() {
-        let name = ThemeName::from("Adwaita".to_string());
+        let name = ThemeName::new("Adwaita");
         assert_eq!(name.as_str(), "Adwaita");
-        assert_eq!(String::from(name), "Adwaita");
+        assert_eq!(name.into_string(), "Adwaita");
     }
 }

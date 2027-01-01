@@ -16,9 +16,15 @@ use std::str::FromStr;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "async-graphql", derive(async_graphql::NewType))]
 pub struct Stylesheet(String);
 
 impl Stylesheet {
+    /// Wraps CSS text - `String` or `&str`.
+    pub fn new(css: impl Into<String>) -> Self {
+        Self(css.into())
+    }
+
     /// The CSS text.
     pub fn as_str(&self) -> &str {
         &self.0
@@ -36,21 +42,9 @@ impl Stylesheet {
     }
 }
 
-impl From<String> for Stylesheet {
-    fn from(css: String) -> Self {
-        Self(css)
-    }
-}
-
 impl From<&str> for Stylesheet {
     fn from(css: &str) -> Self {
         Self(css.to_string())
-    }
-}
-
-impl From<Stylesheet> for String {
-    fn from(stylesheet: Stylesheet) -> Self {
-        stylesheet.0
     }
 }
 
@@ -92,8 +86,8 @@ mod tests {
 
     #[test]
     fn string_conversions_round_trip() {
-        let stylesheet = Stylesheet::from("window {}".to_string());
+        let stylesheet = Stylesheet::new("window {}");
         assert_eq!(stylesheet.as_str(), "window {}");
-        assert_eq!(String::from(stylesheet), "window {}");
+        assert_eq!(stylesheet.into_string(), "window {}");
     }
 }

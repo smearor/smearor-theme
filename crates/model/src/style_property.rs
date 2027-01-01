@@ -112,9 +112,9 @@ impl DBusVariantProperty for StyleProperty {
         use smearor_commons_dbus::VariantExt;
         Some(match *name {
             property::COLOR_SCHEME => Self::ColorScheme(value.parsed()?),
-            property::THEME_NAME => Self::ThemeName(ThemeName::from(value.text()?)),
+            property::THEME_NAME => Self::ThemeName(ThemeName::new(value.text()?)),
             property::NAMED_COLORS => Self::NamedColors(NamedColors::try_from(value).ok()?),
-            property::STYLESHEET => Self::Stylesheet(Stylesheet::from(value.text()?)),
+            property::STYLESHEET => Self::Stylesheet(Stylesheet::new(value.text()?)),
             property::STYLE_MODE => Self::StyleMode(value.text()?.parse().ok()?),
             property::KNOWN_COLOR_NAMES => Self::KnownColorNames(KnownColorNames::try_from(value).ok()?),
             property::SUPPORTED_PROPERTIES => Self::SupportedProperties(SupportedProperties::try_from(value).ok()?),
