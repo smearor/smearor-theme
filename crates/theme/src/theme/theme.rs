@@ -316,6 +316,7 @@ mod tests {
         }
         generated_css_parses_without_errors();
         user_provider_redefines_theme_named_color();
+        stylesheet_loses_to_overrides_and_clear_removes_it();
         #[cfg(feature = "adwaita")]
         user_provider_recolors_real_adwaita();
     }
@@ -417,5 +418,52 @@ mod tests {
         window.close();
         assert_eq!(lookup, Some(RGBA::new(1.0, 0.0, 0.0, 1.0)), "USER @define-color did not win the cascade");
         assert_eq!(after, RGBA::new(1.0, 0.0, 0.0, 1.0), "var(--window-fg-color) consumers did not see the override");
+    }
+
+    /// The provider priorities hold: the pushed stylesheet (USER + 1)
+    /// loses its `@define-color` against the named-color override
+    /// (USER + 2), and a `''` stylesheet removes the provider while
+    /// the override survives.
+    #[allow(deprecated)] // lookup_color/style_context are the ground truth here
+    fn stylesheet_loses_to_overrides_and_clear_removes_it() {
+        let Some(display) = Display::default() else {
+            return;
+        };
+        let control = ThemeControl::new();
+        control.install(&display);
+        control.set_stylesheet(
+            "@define-color sheet_probe_color #0000ff; \
+             @define-color sheet_only_color #00ff00; \
+             box.probe { color: @sheet_probe_color; }",
+        );
+
+        let probe = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        probe.add_css_class("probe");
+        let window = gtk4::Window::new();
+        window.set_child(Some(&probe));
+        window.present();
+        let context = gtk4::glib::MainContext::default();
+        while context.pending() {
+            context.iteration(false);
+        }
+
+        assert_eq!(probe.style_context().color(), RGBA::new(0.0, 0.0, 1.0, 1.0), "stylesheet baseline");
+        assert_eq!(probe.style_context().lookup_color("sheet_only_color"), Some(RGBA::new(0.0, 1.0, 0.0, 1.0)), "stylesheet installed");
+
+        control.set_named_color("sheet_probe_color", "#ff0000").unwrap();
+        while context.pending() {
+            context.iteration(false);
+        }
+        assert_eq!(probe.style_context().color(), RGBA::new(1.0, 0.0, 0.0, 1.0), "override must beat the stylesheet's @define-color");
+
+        control.set_stylesheet("");
+        while context.pending() {
+            context.iteration(false);
+        }
+        let sheet_only_after = probe.style_context().lookup_color("sheet_only_color");
+        let probe_after = probe.style_context().lookup_color("sheet_probe_color");
+        window.close();
+        assert_eq!(sheet_only_after, None, "empty stylesheet must remove the provider");
+        assert_eq!(probe_after, Some(RGBA::new(1.0, 0.0, 0.0, 1.0)), "the override survives the stylesheet clear");
     }
 }
