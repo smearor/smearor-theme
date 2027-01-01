@@ -21,7 +21,9 @@ mod style_config;
 mod style_mode;
 mod style_property;
 mod style_report;
+mod stylesheet;
 mod supported_properties;
+mod theme_name;
 mod unknown_color_scheme;
 mod unknown_style_mode;
 
@@ -36,6 +38,8 @@ pub use style_config::StyleConfig;
 pub use style_mode::StyleMode;
 pub use style_property::StyleProperty;
 pub use style_report::StyleReport;
+pub use stylesheet::Stylesheet;
 pub use supported_properties::SupportedProperties;
+pub use theme_name::ThemeName;
 pub use unknown_color_scheme::UnknownColorScheme;
 pub use unknown_style_mode::UnknownStyleMode;

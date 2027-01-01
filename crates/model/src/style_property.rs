@@ -3,7 +3,9 @@ use crate::InvalidStyleProperty;
 use crate::KnownColorNames;
 use crate::NamedColors;
 use crate::StyleMode;
+use crate::Stylesheet;
 use crate::SupportedProperties;
+use crate::ThemeName;
 use crate::property;
 use serde::Deserialize;
 use serde::Serialize;
@@ -33,13 +35,14 @@ use std::str::FromStr;
 pub enum StyleProperty {
     /// `ColorScheme` (s) - the requested color scheme.
     ColorScheme(ColorScheme),
-    /// `ThemeName` (s) - the requested `gtk-theme-name`.
-    ThemeName(String),
+    /// `ThemeName` (s) - the requested `gtk-theme-name`; an empty
+    /// value resets to the GTK default.
+    ThemeName(ThemeName),
     /// `NamedColors` (a{ss}) - `name -> CSS color` overrides.
     NamedColors(NamedColors),
     /// `Stylesheet` (s) - inline CSS for the backend's dedicated
     /// provider; an empty value removes it.
-    Stylesheet(String),
+    Stylesheet(Stylesheet),
     /// `StyleMode` (s) - the declared rollout participation.
     StyleMode(StyleMode),
     /// `KnownColorNames` (as) - the named-color keys the backend
@@ -88,9 +91,9 @@ impl DBusProperty for StyleProperty {
         };
         match *property_name {
             property::COLOR_SCHEME => ColorScheme::from_str(value).map(Self::ColorScheme).map_err(|_| invalid(property::COLOR_SCHEME)),
-            property::THEME_NAME => Ok(Self::ThemeName(value.to_string())),
+            property::THEME_NAME => Ok(Self::ThemeName(ThemeName::from(value))),
             property::NAMED_COLORS => NamedColors::from_str(value).map(Self::NamedColors).map_err(|_| invalid(property::NAMED_COLORS)),
-            property::STYLESHEET => Ok(Self::Stylesheet(value.to_string())),
+            property::STYLESHEET => Ok(Self::Stylesheet(Stylesheet::from(value))),
             property::STYLE_MODE => StyleMode::from_str(value).map(Self::StyleMode).map_err(|_| invalid(property::STYLE_MODE)),
             property::KNOWN_COLOR_NAMES => Ok(Self::KnownColorNames(value.parse().unwrap_or_default())),
             property::SUPPORTED_PROPERTIES => Ok(Self::SupportedProperties(value.parse().unwrap_or_default())),
@@ -109,9 +112,9 @@ impl DBusVariantProperty for StyleProperty {
         use smearor_commons_dbus::VariantExt;
         Some(match *name {
             property::COLOR_SCHEME => Self::ColorScheme(value.parsed()?),
-            property::THEME_NAME => Self::ThemeName(value.text()?),
+            property::THEME_NAME => Self::ThemeName(ThemeName::from(value.text()?)),
             property::NAMED_COLORS => Self::NamedColors(NamedColors::try_from(value).ok()?),
-            property::STYLESHEET => Self::Stylesheet(value.text()?),
+            property::STYLESHEET => Self::Stylesheet(Stylesheet::from(value.text()?)),
             property::STYLE_MODE => Self::StyleMode(value.text()?.parse().ok()?),
             property::KNOWN_COLOR_NAMES => Self::KnownColorNames(KnownColorNames::try_from(value).ok()?),
             property::SUPPORTED_PROPERTIES => Self::SupportedProperties(SupportedProperties::try_from(value).ok()?),
@@ -172,9 +175,9 @@ mod tests {
     fn test_from_wire_round_trip() {
         for property in [
             StyleProperty::ColorScheme(ColorScheme::PreferDark),
-            StyleProperty::ThemeName("Adwaita".to_string()),
+            StyleProperty::ThemeName(ThemeName::from("Adwaita")),
             StyleProperty::NamedColors(NamedColors::from(std::collections::BTreeMap::from([("accent".to_string(), "#fff".to_string())]))),
-            StyleProperty::Stylesheet("window { background: black; }".to_string()),
+            StyleProperty::Stylesheet(Stylesheet::from("window { background: black; }")),
             StyleProperty::StyleMode(StyleMode::Follow),
             StyleProperty::KnownColorNames(KnownColorNames::from(vec![NamedColor::new("accent_color")])),
         ] {
@@ -204,9 +207,9 @@ mod tests {
     #[test]
     fn test_is_writable() {
         assert!(StyleProperty::ColorScheme(ColorScheme::PreferDark).is_writable());
-        assert!(StyleProperty::ThemeName("Adwaita".to_string()).is_writable());
+        assert!(StyleProperty::ThemeName(ThemeName::from("Adwaita")).is_writable());
         assert!(StyleProperty::NamedColors(NamedColors::default()).is_writable());
-        assert!(StyleProperty::Stylesheet(String::new()).is_writable());
+        assert!(StyleProperty::Stylesheet(Stylesheet::default()).is_writable());
         assert!(StyleProperty::StyleMode(StyleMode::default()).is_writable());
         assert!(!StyleProperty::KnownColorNames(KnownColorNames::default()).is_writable());
         assert!(!StyleProperty::SupportedProperties(SupportedProperties::default()).is_writable());

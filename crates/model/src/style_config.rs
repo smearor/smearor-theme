@@ -2,6 +2,8 @@ use crate::ColorScheme;
 use crate::NamedColors;
 use crate::StyleMode;
 use crate::StyleProperty;
+use crate::Stylesheet;
+use crate::ThemeName;
 use crate::env;
 use serde::Deserialize;
 use serde::Serialize;
@@ -20,8 +22,10 @@ pub struct StyleConfig {
     /// `ColorScheme` - the color scheme preference.
     pub color_scheme: Option<ColorScheme>,
 
-    /// `ThemeName` - the GTK theme name (e.g. `"Adwaita"`).
-    pub theme_name: Option<String>,
+    /// `ThemeName` - the GTK theme name (e.g. `"Adwaita"`). `Some`
+    /// with an empty name injects an empty variable, which resets the
+    /// override on the child.
+    pub theme_name: Option<ThemeName>,
 
     /// `NamedColors` - name → CSS color overrides applied over the
     /// theme's palette. `Some` with an empty map injects an empty
@@ -29,9 +33,9 @@ pub struct StyleConfig {
     pub named_colors: Option<NamedColors>,
 
     /// `Stylesheet` - inline CSS text for the child's dedicated
-    /// stylesheet provider. `Some("")` injects an empty variable,
-    /// which removes the stylesheet on the child.
-    pub stylesheet: Option<String>,
+    /// stylesheet provider. `Some` with an empty stylesheet injects an
+    /// empty variable, which removes the stylesheet on the child.
+    pub stylesheet: Option<Stylesheet>,
 
     /// `StyleMode` - the child's declared rollout participation.
     pub style_mode: Option<StyleMode>,
@@ -48,13 +52,13 @@ impl StyleConfig {
             pairs.push((env::IO_SMEAROR_STYLE_COLOR_SCHEME, scheme.to_string()));
         }
         if let Some(name) = &self.theme_name {
-            pairs.push((env::IO_SMEAROR_STYLE_THEME_NAME, name.clone()));
+            pairs.push((env::IO_SMEAROR_STYLE_THEME_NAME, name.to_string()));
         }
         if let Some(colors) = &self.named_colors {
             pairs.push((env::IO_SMEAROR_STYLE_NAMED_COLORS, colors.to_string()));
         }
         if let Some(css) = &self.stylesheet {
-            pairs.push((env::IO_SMEAROR_STYLE_STYLESHEET, css.clone()));
+            pairs.push((env::IO_SMEAROR_STYLE_STYLESHEET, css.to_string()));
         }
         if let Some(mode) = self.style_mode {
             pairs.push((env::IO_SMEAROR_STYLE_MODE, mode.to_string()));
@@ -90,9 +94,9 @@ mod tests {
     fn test_env_pairs_full() {
         let config = StyleConfig {
             color_scheme: Some(ColorScheme::ForceDark),
-            theme_name: Some("Adwaita".to_string()),
+            theme_name: Some(ThemeName::from("Adwaita")),
             named_colors: Some(NamedColors::from_str("accent_color=#dc0073;window_bg_color=#202020").expect("valid named colors")),
-            stylesheet: Some("window { background: black; }".to_string()),
+            stylesheet: Some(Stylesheet::from("window { background: black; }")),
             style_mode: Some(StyleMode::Remember),
         };
         assert_eq!(
@@ -117,8 +121,8 @@ mod tests {
         assert_eq!(config.color_scheme, Some(ColorScheme::PreferLight));
         config.apply(StyleProperty::NamedColors(NamedColors::default()));
         assert_eq!(config.named_colors, Some(NamedColors::default()));
-        config.apply(StyleProperty::Stylesheet("css".to_string()));
-        assert_eq!(config.stylesheet, Some("css".to_string()));
+        config.apply(StyleProperty::Stylesheet(Stylesheet::from("css")));
+        assert_eq!(config.stylesheet, Some(Stylesheet::from("css")));
         config.apply(StyleProperty::StyleMode(StyleMode::Follow));
         assert_eq!(config.style_mode, Some(StyleMode::Follow));
     }

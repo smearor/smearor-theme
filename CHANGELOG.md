@@ -24,11 +24,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `smearor-theme`: `stylesheet`/`style-mode` GObject properties on
   `ThemeControl` plus matching `StyleBackend` getters/setters; the
   `Stylesheet` provider installs lazily on the default display.
+- `smearor-theme-model`: `ThemeName` and `Stylesheet` newtypes -
+  infallible `#[serde(transparent)]` string wrappers documenting the
+  contract's empty-string semantics (`ThemeName`: `""` resets to the
+  GTK default; `Stylesheet`: `""` removes the provider).
 
 ### Fixed
 
 ### Changed
 
+- **Breaking**: `StyleProperty::{ThemeName, Stylesheet}` payloads and
+  the `StyleConfig::{theme_name, stylesheet}` fields are typed as the
+  new `ThemeName`/`Stylesheet` newtypes instead of `String`; wire
+  format, serde shape and JSON schema are unchanged.
 - **Breaking**: the named-color overrides provider moved from `USER`
   to `USER + 2`, with the new stylesheet provider at `USER + 1` -
   daemon-pushed `@define-color`/`:root` rules now beat a pushed
