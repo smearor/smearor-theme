@@ -1,9 +1,11 @@
 # The ThemeControl
 
 `ThemeControl` is a `glib::Object` registered as `SmearorThemeControl`.
-It owns one lazily created `Gtk.CssProvider` installed at
-`STYLE_PROVIDER_PRIORITY_USER` - the highest user-facing priority, above
-theme and application providers.
+It owns two lazily created `Gtk.CssProvider`s above
+`STYLE_PROVIDER_PRIORITY_USER`: the pushed `stylesheet` at `USER + 1`
+and the named-color overrides at `USER + 2` - so per-color overrides
+beat the stylesheet's `:root` custom properties while its concrete
+rules still outrank theme and application providers.
 
 ## Properties
 
@@ -12,6 +14,8 @@ theme and application providers.
 | `color-scheme` | enum `ColorScheme` | `default`, `prefer-light`, `prefer-dark`, `force-light`, `force-dark` |
 | `theme-name` | nullable `s` | requested `gtk-theme-name`; `None` keeps the GTK default |
 | `named-colors` | variant `a{ss}` | `name -> normalized CSS color` overrides |
+| `stylesheet` | `s` | inline CSS for the dedicated provider; `''` removes it |
+| `style-mode` | enum `StyleMode` | `none`, `fixed` (default), `remember`, `follow` - declared rollout participation |
 
 The properties hold the **requested** state. The setters additionally
 push to GTK:
@@ -19,15 +23,18 @@ push to GTK:
 - `color-scheme` → `AdwStyleManager:color-scheme` (adwaita feature) or
   `gtk-interface-color-scheme`
 - `theme-name` → `GtkSettings:gtk-theme-name`
-- `named-colors` → reloads the provider (see
+- `named-colors` → reloads the overrides provider (see
   [Named Colors](named-colors.md))
+- `stylesheet` → loads/removes the stylesheet provider
+- `style-mode` → meta-state only; held and reported, no rendering side
+  effect
 
 Because the state lives in properties, `connect_notify_local` observes
 every change path - and the `io.smearor.Style1` service forwards it as
 debounced `PropertiesChanged`. The GObject names live in
 `smearor_theme::theme::property_name` (`COLOR_SCHEME`, `THEME_NAME`,
-`NAMED_COLORS`), so specs, setters and `notify` subscriptions share one
-literal.
+`NAMED_COLORS`, `STYLESHEET`, `STYLE_MODE`), so specs, setters and
+`notify` subscriptions share one literal.
 
 ## Named-color API
 
@@ -62,7 +69,8 @@ let service = StyleService::register_for_application(&application, &control);
 
 ## Provider lifecycle
 
-`install(&display)` installs the provider eagerly. Without it, the first
-named-color change lazily installs on the default display - the control
-is fully usable headless before `gtk4::init()` (map and `css()` work;
-nothing reaches a screen).
+`install(&display)` installs the overrides provider eagerly. Without
+it, the first named-color change lazily installs on the default
+display; the stylesheet provider installs likewise on the first
+non-empty `stylesheet`. The control is fully usable headless before
+`gtk4::init()` (map and `css()` work; nothing reaches a screen).

@@ -15,6 +15,8 @@ use tracing::warn;
 /// | `IO_SMEAROR_STYLE_COLOR_SCHEME`     | `default`/`prefer-light`/`prefer-dark`/`force-light`/`force-dark` |
 /// | `IO_SMEAROR_STYLE_THEME_NAME`       | theme name; empty resets            |
 /// | `IO_SMEAROR_STYLE_NAMED_COLORS`     | `name=color;name2=color2`; empty clears |
+/// | `IO_SMEAROR_STYLE_STYLESHEET`       | inline CSS text; empty removes the stylesheet |
+/// | `IO_SMEAROR_STYLE_MODE`             | `none`/`fixed`/`remember`/`follow` |
 pub struct EnvironmentOverrides {
     /// Collected `(property, raw value)` pairs, in `StyleProperty::ALL`
     /// order - absent variables stay absent.

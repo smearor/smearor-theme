@@ -5,6 +5,7 @@ use smearor_theme_model::KnownColorNames;
 use smearor_theme_model::NamedColor;
 use smearor_theme_model::NamedColors;
 use smearor_theme_model::StyleCapabilities;
+use smearor_theme_model::StyleMode;
 use std::fmt::Debug;
 
 /// Semantics behind `io.smearor.Style1` - which object holds the theme
@@ -61,6 +62,23 @@ pub trait StyleBackend: Debug {
 
     /// `ClearNamedColors` - drops all overrides.
     fn clear_named_colors(&self) {}
+
+    /// `Stylesheet` - the current CSS text (`""` when none).
+    fn stylesheet(&self) -> String {
+        String::new()
+    }
+
+    /// Writes `Stylesheet` - the empty string removes the stylesheet;
+    /// no-op when unsupported.
+    fn set_stylesheet(&self, _css: &str) {}
+
+    /// `StyleMode` - the declared rollout participation.
+    fn style_mode(&self) -> StyleMode {
+        StyleMode::default()
+    }
+
+    /// Writes `StyleMode` - meta-state; no-op when unsupported.
+    fn set_style_mode(&self, _mode: StyleMode) {}
 
     /// `KnownColorNames` - the slot vocabulary the backend honors;
     /// read-only, so there is no setter.

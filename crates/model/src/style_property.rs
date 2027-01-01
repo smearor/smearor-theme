@@ -2,6 +2,7 @@ use crate::ColorScheme;
 use crate::InvalidStyleProperty;
 use crate::KnownColorNames;
 use crate::NamedColors;
+use crate::StyleMode;
 use crate::SupportedProperties;
 use crate::property;
 use serde::Deserialize;
@@ -36,6 +37,11 @@ pub enum StyleProperty {
     ThemeName(String),
     /// `NamedColors` (a{ss}) - `name -> CSS color` overrides.
     NamedColors(NamedColors),
+    /// `Stylesheet` (s) - inline CSS for the backend's dedicated
+    /// provider; an empty value removes it.
+    Stylesheet(String),
+    /// `StyleMode` (s) - the declared rollout participation.
+    StyleMode(StyleMode),
     /// `KnownColorNames` (as) - the named-color keys the backend
     /// honors in `NamedColors`/`SetNamedColor`; read-only.
     KnownColorNames(KnownColorNames),
@@ -63,6 +69,8 @@ impl DBusProperty for StyleProperty {
             Self::ColorScheme(_) => property::COLOR_SCHEME,
             Self::ThemeName(_) => property::THEME_NAME,
             Self::NamedColors(_) => property::NAMED_COLORS,
+            Self::Stylesheet(_) => property::STYLESHEET,
+            Self::StyleMode(_) => property::STYLE_MODE,
             Self::KnownColorNames(_) => property::KNOWN_COLOR_NAMES,
             Self::SupportedProperties(_) => property::SUPPORTED_PROPERTIES,
         }
@@ -82,6 +90,8 @@ impl DBusProperty for StyleProperty {
             property::COLOR_SCHEME => ColorScheme::from_str(value).map(Self::ColorScheme).map_err(|_| invalid(property::COLOR_SCHEME)),
             property::THEME_NAME => Ok(Self::ThemeName(value.to_string())),
             property::NAMED_COLORS => NamedColors::from_str(value).map(Self::NamedColors).map_err(|_| invalid(property::NAMED_COLORS)),
+            property::STYLESHEET => Ok(Self::Stylesheet(value.to_string())),
+            property::STYLE_MODE => StyleMode::from_str(value).map(Self::StyleMode).map_err(|_| invalid(property::STYLE_MODE)),
             property::KNOWN_COLOR_NAMES => Ok(Self::KnownColorNames(value.parse().unwrap_or_default())),
             property::SUPPORTED_PROPERTIES => Ok(Self::SupportedProperties(value.parse().unwrap_or_default())),
             _ => Err(InvalidStyleProperty::UnknownName(property_name.as_str().to_string())),
@@ -101,6 +111,8 @@ impl DBusVariantProperty for StyleProperty {
             property::COLOR_SCHEME => Self::ColorScheme(value.parsed()?),
             property::THEME_NAME => Self::ThemeName(value.text()?),
             property::NAMED_COLORS => Self::NamedColors(NamedColors::try_from(value).ok()?),
+            property::STYLESHEET => Self::Stylesheet(value.text()?),
+            property::STYLE_MODE => Self::StyleMode(value.text()?.parse().ok()?),
             property::KNOWN_COLOR_NAMES => Self::KnownColorNames(KnownColorNames::try_from(value).ok()?),
             property::SUPPORTED_PROPERTIES => Self::SupportedProperties(SupportedProperties::try_from(value).ok()?),
             _ => return None,
@@ -141,6 +153,8 @@ impl Display for StyleProperty {
             Self::ColorScheme(scheme) => scheme.fmt(f),
             Self::ThemeName(name) => name.fmt(f),
             Self::NamedColors(colors) => colors.fmt(f),
+            Self::Stylesheet(css) => css.fmt(f),
+            Self::StyleMode(mode) => mode.fmt(f),
             Self::KnownColorNames(names) => names.fmt(f),
             Self::SupportedProperties(names) => names.fmt(f),
         }
@@ -160,6 +174,8 @@ mod tests {
             StyleProperty::ColorScheme(ColorScheme::PreferDark),
             StyleProperty::ThemeName("Adwaita".to_string()),
             StyleProperty::NamedColors(NamedColors::from(std::collections::BTreeMap::from([("accent".to_string(), "#fff".to_string())]))),
+            StyleProperty::Stylesheet("window { background: black; }".to_string()),
+            StyleProperty::StyleMode(StyleMode::Follow),
             StyleProperty::KnownColorNames(KnownColorNames::from(vec![NamedColor::new("accent_color")])),
         ] {
             let parsed = StyleProperty::from_wire(&property.dbus_name(), &property.to_string()).expect("parses");
@@ -183,12 +199,15 @@ mod tests {
         );
     }
 
-    /// Only `KnownColorNames` is a read-only report property.
+    /// Only `KnownColorNames` and `SupportedProperties` are read-only
+    /// report properties.
     #[test]
     fn test_is_writable() {
         assert!(StyleProperty::ColorScheme(ColorScheme::PreferDark).is_writable());
         assert!(StyleProperty::ThemeName("Adwaita".to_string()).is_writable());
         assert!(StyleProperty::NamedColors(NamedColors::default()).is_writable());
+        assert!(StyleProperty::Stylesheet(String::new()).is_writable());
+        assert!(StyleProperty::StyleMode(StyleMode::default()).is_writable());
         assert!(!StyleProperty::KnownColorNames(KnownColorNames::default()).is_writable());
         assert!(!StyleProperty::SupportedProperties(SupportedProperties::default()).is_writable());
     }

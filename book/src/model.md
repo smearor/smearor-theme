@@ -11,9 +11,10 @@ add the enum and settings conversions.
 ## What's inside
 
 - **`property`** - one `DBusPropertyName` constant per declared contract
-  property (`COLOR_SCHEME`, `THEME_NAME`, `NAMED_COLORS`,
-  `KNOWN_COLOR_NAMES`, `SUPPORTED_PROPERTIES`), shared by the service,
-  the typed enum and the interface XML so wire names cannot drift.
+  property (`COLOR_SCHEME`, `THEME_NAME`, `NAMED_COLORS`, `STYLESHEET`,
+  `STYLE_MODE`, `KNOWN_COLOR_NAMES`, `SUPPORTED_PROPERTIES`), shared by
+  the service, the typed enum and the interface XML so wire names
+  cannot drift.
 - **`env`** - the `IO_SMEAROR_STYLE_*` variable names, one per writable
   property; producers write them before `exec`, consumers read them at
   startup.
@@ -22,13 +23,16 @@ add the enum and settings conversions.
   and `a{sv}` reports.
 - **`StyleConfig` / `StyleReport`** - the desired-state seed and the
   read-only live mirror.
-- **`StyleCapabilities`** - bitflags over the three writable properties;
+- **`StyleCapabilities`** - bitflags over the writable properties;
   which of them a backend honors.
 - **`NamedColors` / `KnownColorNames` / `SupportedProperties`** - the
   property payload wrappers.
 - **`ColorScheme`** - the scheme enum (`default`, `prefer-light`,
   `prefer-dark`, `force-light`, `force-dark`) with `Display`/`FromStr`
   wire names and `gtk4`/`adwaita`/`glib` conversions behind features.
+- **`StyleMode`** - the participation enum (`none`, `fixed`,
+  `remember`, `follow`) with `Display`/`FromStr` wire names and a
+  `glib` conversion behind its feature.
 - **Re-exports** - `NamedColor` from `smearor-commons-color`, so
   consumers need only this crate for the vocabulary.
 
@@ -41,6 +45,8 @@ pub enum StyleProperty {
     ColorScheme(ColorScheme),
     ThemeName(String),
     NamedColors(NamedColors),
+    Stylesheet(String),
+    StyleMode(StyleMode),
     KnownColorNames(KnownColorNames),       // read-only
     SupportedProperties(SupportedProperties), // read-only
 }
@@ -97,7 +103,7 @@ variants and ignores writable ones - the mirror image of
 graph LR
     subgraph Desired["desired state (writable)"]
         Config[StyleConfig]
-        P1["ColorScheme · ThemeName<br/>NamedColors"]
+        P1["ColorScheme · ThemeName · NamedColors<br/>Stylesheet · StyleMode"]
         Config --- P1
     end
     subgraph Live["live meta (read-only)"]
@@ -111,7 +117,7 @@ graph LR
 
 ## StyleCapabilities
 
-Bitflags (`u8`) over the three writable properties - which of them a
+Bitflags (`u8`) over the writable properties - which of them a
 `StyleBackend` honors:
 
 ```rust

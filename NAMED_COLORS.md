@@ -9,7 +9,12 @@ libadwaita `var(--name)` consumers pick the override up.
 Values below are the defaults shipped by libadwaita 1.x
 (`Adwaita-empty`). Applications may redefine any of them — NewsFlash does
 via its `recoloring` provider at `STYLE_PROVIDER_PRIORITY_THEME + 2`;
-a `USER`-priority override still wins.
+the overrides provider at `USER + 2` still wins.
+
+Provider layering inside `ThemeControl`: a pushed `Stylesheet` rides at
+`USER + 1`, the `NamedColors` overrides at `USER + 2` — so a theme's
+stylesheet may declare `:root` custom properties and base rules while
+per-color daemon overrides still beat them in the cascade.
 
 ## Window & views
 

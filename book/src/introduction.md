@@ -35,9 +35,11 @@ for dark/light switching and theme names:
   enum, `StyleConfig`/`StyleReport` and the `StyleCapabilities`
   bitflags. Pure `std` - headless producers depend on it without pulling
   GUI stacks.
-- **`smearor-theme`** - `ThemeControl`, a GObject control owning one
-  `USER`-priority `Gtk.CssProvider`; exposes the style state as GObject
-  properties and implements `StyleBackend` with full capabilities.
+- **`smearor-theme`** - `ThemeControl`, a GObject control owning two
+  stacked `Gtk.CssProvider`s above `USER` (stylesheet at `USER + 1`,
+  named-color overrides at `USER + 2`); exposes the style state as
+  GObject properties and implements `StyleBackend` with full
+  capabilities.
 - **`smearor-theme-dbus`** - `StyleService`, which serves
   `io.smearor.Style1` at `/io/smearor/Style` on an application's bus
   connection, plus `EnvironmentOverrides`, which applies the spawn-time

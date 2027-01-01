@@ -20,6 +20,18 @@
     <method name="GetNamedColors">
       <arg name="value" type="a{ss}" direction="out"/>
     </method>
+    <method name="SetStylesheet">
+      <arg name="value" type="s" direction="in"/>
+    </method>
+    <method name="GetStylesheet">
+      <arg name="value" type="s" direction="out"/>
+    </method>
+    <method name="SetStyleMode">
+      <arg name="value" type="s" direction="in"/>
+    </method>
+    <method name="GetStyleMode">
+      <arg name="value" type="s" direction="out"/>
+    </method>
     <method name="SetNamedColor">
       <arg name="name" type="s" direction="in"/>
       <arg name="color" type="s" direction="in"/>
@@ -35,6 +47,12 @@
       <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
     </property>
     <property name="NamedColors" type="a{ss}" access="readwrite">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
+    </property>
+    <property name="Stylesheet" type="s" access="readwrite">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
+    </property>
+    <property name="StyleMode" type="s" access="readwrite">
       <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
     </property>
     <property name="KnownColorNames" type="as" access="read">

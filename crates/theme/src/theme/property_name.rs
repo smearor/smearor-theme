@@ -21,6 +21,14 @@ pub const THEME_NAME: PspecName<'static> = PspecName::new("theme-name");
 /// provider.
 pub const NAMED_COLORS: PspecName<'static> = PspecName::new("named-colors");
 
+/// `stylesheet` (string) - inline CSS loaded into the control's
+/// dedicated stylesheet provider; the empty string removes it.
+pub const STYLESHEET: PspecName<'static> = PspecName::new("stylesheet");
+
+/// `style-mode` (enum `StyleMode`) - the declared rollout
+/// participation; meta-state with no rendering side effect.
+pub const STYLE_MODE: PspecName<'static> = PspecName::new("style-mode");
+
 /// `known-color-names` - the canonical notify name the
 /// `io.smearor.Style1` contract maps `KnownColorNames` onto. There is
 /// no real pspec (the vocabulary is static), so `watch` never sees it.

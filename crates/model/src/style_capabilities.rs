@@ -4,7 +4,7 @@ use serde::Serialize;
 use smearor_commons_contract::ContractCapabilities;
 use smearor_commons_contract::DBusPropertyName;
 
-/// Bitflags over the three writable `io.smearor.Style1` properties -
+/// Bitflags over the five writable `io.smearor.Style1` properties -
 /// which of them a `StyleBackend` honors.
 ///
 /// `StyleCapabilities::ALL` is the `ThemeControl` path. The flag
@@ -25,16 +25,22 @@ impl StyleCapabilities {
     pub const THEME_NAME: Self = Self(1 << 1);
     /// `NamedColors` (a{ss}) - `name -> CSS color` overrides.
     pub const NAMED_COLORS: Self = Self(1 << 2);
+    /// `Stylesheet` (s) - the backend's dedicated CSS provider.
+    pub const STYLESHEET: Self = Self(1 << 3);
+    /// `StyleMode` (s) - the declared rollout participation.
+    pub const STYLE_MODE: Self = Self(1 << 4);
 
     /// Every writable contract property - the `ThemeControl` path.
-    pub const ALL: Self = Self((1 << 3) - 1);
+    pub const ALL: Self = Self((1 << 5) - 1);
 
     /// `(flag, D-Bus name)` pairs in `io.smearor.Style1` declaration
     /// order - `supported_properties`' lookup table.
-    const PROPERTY_FLAGS: [(Self, DBusPropertyName<'static>); 3] = [
+    const PROPERTY_FLAGS: [(Self, DBusPropertyName<'static>); 5] = [
         (Self::COLOR_SCHEME, property::COLOR_SCHEME),
         (Self::THEME_NAME, property::THEME_NAME),
         (Self::NAMED_COLORS, property::NAMED_COLORS),
+        (Self::STYLESHEET, property::STYLESHEET),
+        (Self::STYLE_MODE, property::STYLE_MODE),
     ];
 
     /// `SetNamedColor`/`UnsetNamedColor`/`ClearNamedColors` follow
@@ -83,6 +89,8 @@ mod tests {
                 property::COLOR_SCHEME,
                 property::THEME_NAME,
                 property::NAMED_COLORS,
+                property::STYLESHEET,
+                property::STYLE_MODE,
                 property::KNOWN_COLOR_NAMES,
                 property::SUPPORTED_PROPERTIES
             ]

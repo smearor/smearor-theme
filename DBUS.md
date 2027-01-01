@@ -3,8 +3,10 @@
 Live theme control driven by a
 [`StyleBackend`](crates/theme/src/backend.rs) — typically
 [`ThemeControl`](crates/theme/src/theme/theme.rs) from the
-`smearor-theme` crate: color scheme, theme name and named-color
-overrides via a `USER`-priority `GtkCssProvider`. Served by the
+`smearor-theme` crate: color scheme, theme name, a pushed stylesheet
+(`USER + 1` `GtkCssProvider`) and named-color overrides (`USER + 2`,
+above the stylesheet so overrides beat its `:root` variables).
+Served by the
 `smearor-theme-dbus` crate
 ([`StyleService`](crates/dbus/src/service.rs)) on the host application's
 own D-Bus connection. The served surface is filtered through the
@@ -31,6 +33,10 @@ declared).
 | `SetNamedColor` | `(s name, s color) → ()` | Add or replace one named-color override; `color` must parse in the `io.smearor.*` vocabulary (`#rrggbb[aa]`, `rgb()`/`rgba()`, `hsl()`/`hsla()`, named colors). See [NAMED_COLORS.md](NAMED_COLORS.md). |
 | `UnsetNamedColor` | `(s name) → ()` | Drop one override; unknown names are ignored. |
 | `ClearNamedColors` | `() → ()` | Drop all overrides, reverting to theme colors. |
+| `SetStylesheet` | `(s css) → ()` | Load inline CSS into the dedicated stylesheet provider (`USER + 1`); `''` removes it. |
+| `GetStylesheet` | `() → (s css)` | The current stylesheet text, `''` when none. |
+| `SetStyleMode` | `(s mode) → ()` | `none`, `fixed`, `remember` or `follow` - the daemon's declared rollout participation for this app (meta-state; no rendering side effect). |
+| `GetStyleMode` | `() → (s mode)` | The current mode declaration. |
 
 Every `Set<Name>`/`Get<Name>` pair mirrors
 `org.freedesktop.DBus.Properties.Set`/`Get` on the equally-named
@@ -48,7 +54,9 @@ vocabulary on write and read back as canonical hex strings.
 |---|---|---|---|
 | `ColorScheme` | `s` | readwrite | `default` / `prefer-light` / `prefer-dark` / `force-light` / `force-dark`. |
 | `ThemeName` | `s` | readwrite | Requested `gtk-theme-name`; `''` = unset. |
-| `NamedColors` | `a{ss}` | readwrite | `name -> CSS color` overrides; setting replaces the whole map. |
+| `NamedColors` | `a{ss}` | readwrite | `name -> CSS color` overrides; setting replaces the whole map. Provider priority `USER + 2` - above the stylesheet. |
+| `Stylesheet` | `s` | readwrite | Inline CSS in a dedicated provider at `USER + 1`; `''` removes it. Its concrete rules outrank theme/application CSS; its `:root` variables lose against `NamedColors`. |
+| `StyleMode` | `s` | readwrite | `none`/`fixed`/`remember`/`follow` - the declared rollout participation; held and reported, never acted on by the app. |
 | `KnownColorNames` | `as` | read | Named-color slots the backend honors in `NamedColors`/`SetNamedColor`. `ThemeControl` reports the GTK/libadwaita `@define-color` vocabulary (tracked against libadwaita 1.9). |
 | `SupportedProperties` | `as` | read | Property names the backend declares - the capability-filtered contract surface. |
 
@@ -79,11 +87,18 @@ warning.
 | `IO_SMEAROR_STYLE_COLOR_SCHEME` | `default`/`prefer-light`/`prefer-dark`/`force-light`/`force-dark` |
 | `IO_SMEAROR_STYLE_THEME_NAME` | theme name; empty resets |
 | `IO_SMEAROR_STYLE_NAMED_COLORS` | `name=color;name2=color2`; empty clears |
+| `IO_SMEAROR_STYLE_STYLESHEET` | inline CSS text; empty removes the stylesheet |
+| `IO_SMEAROR_STYLE_MODE` | `none`/`fixed`/`remember`/`follow` |
 
 ## Mechanism
 
 `SetNamedColor` validates the name (`[a-zA-Z_-][a-zA-Z0-9_-]*`) and the
-color, then reloads one lazily-created `USER`-priority `CssProvider`.
+color, then reloads one lazily-created `USER + 2`-priority
+`CssProvider`. The `Stylesheet` provider sits one level below at
+`USER + 1`: a theme may ship base styling via `Stylesheet` while
+daemon-pushed named colors still win against its `:root` custom
+properties.
+
 For every name it emits **both** forms, because modern libadwaita
 consumes colors as CSS custom properties:
 

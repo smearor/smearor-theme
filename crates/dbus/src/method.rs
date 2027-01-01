@@ -82,6 +82,8 @@ impl StyleMethod {
                 StyleProperty::ColorScheme => "expected (scheme: s)",
                 StyleProperty::ThemeName => "expected (name: s)",
                 StyleProperty::NamedColors => "expected (colors: a{ss})",
+                StyleProperty::Stylesheet => "expected (css: s)",
+                StyleProperty::StyleMode => "expected (mode: s)",
                 StyleProperty::KnownColorNames | StyleProperty::SupportedProperties => "property is read-only",
             },
             Self::Get(_) => "expected ()",

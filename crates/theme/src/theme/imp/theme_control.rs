@@ -13,6 +13,7 @@ use gtk4::subclass::prelude::*;
 use smearor_commons_color::NamedColor;
 use smearor_commons_contract::PspecExt;
 use smearor_theme_model::ColorScheme;
+use smearor_theme_model::StyleMode;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -46,6 +47,15 @@ pub struct ThemeControlImpl {
     /// manually registered `named-colors` property.
     pub named_colors: RefCell<BTreeMap<NamedColor, String>>,
 
+    /// The pushed stylesheet's CSS text; `""` carries no stylesheet.
+    #[property(get, set = Self::set_stylesheet, explicit_notify)]
+    pub stylesheet: RefCell<String>,
+
+    /// The declared rollout participation - meta-state: the daemon
+    /// writes it, the app never branches on it.
+    #[property(get, set = Self::set_style_mode, explicit_notify, builder(StyleMode::Fixed))]
+    pub style_mode: Cell<StyleMode>,
+
     /// Lazily created `CssProvider` holding all `@define-color` and
     /// `:root` custom-property rules - created on first use so the
     /// control is usable before `gtk4::init()`.
@@ -53,6 +63,14 @@ pub struct ThemeControlImpl {
 
     /// `true` once the provider is installed on a display.
     pub installed: Cell<bool>,
+
+    /// Lazily created `CssProvider` for `stylesheet` - one priority
+    /// level below the named-color overrides so daemon-pushed colors
+    /// win the cascade.
+    pub stylesheet_provider: RefCell<Option<CssProvider>>,
+
+    /// `true` once the stylesheet provider is installed on a display.
+    pub stylesheet_installed: Cell<bool>,
 }
 
 #[glib::object_subclass]
@@ -120,6 +138,26 @@ impl ThemeControlImpl {
         self.obj().notify_theme_name();
     }
 
+    /// Stores `css` and pushes it into the stylesheet provider - the
+    /// empty string removes the provider from the display.
+    fn set_stylesheet(&self, css: String) {
+        if *self.stylesheet.borrow() == css {
+            return;
+        }
+        self.stylesheet.replace(css.clone());
+        self.obj().apply_stylesheet(&css);
+        self.obj().notify_stylesheet();
+    }
+
+    /// Stores `mode` - meta-state only: no rendering side effect,
+    /// just the held value and its `notify`.
+    fn set_style_mode(&self, mode: StyleMode) {
+        if self.style_mode.replace(mode) == mode {
+            return;
+        }
+        self.obj().notify_style_mode();
+    }
+
     /// Replaces the whole override map (already normalized and
     /// validated), emitting `notify::named-colors` and reloading the
     /// provider on a real change.
@@ -148,5 +186,11 @@ impl ThemeControlImpl {
     /// Returns the provider, creating it on first use (needs GTK).
     pub fn ensure_provider(&self) -> CssProvider {
         self.provider.borrow_mut().get_or_insert_with(CssProvider::new).clone()
+    }
+
+    /// Returns the stylesheet provider, creating it on first use
+    /// (needs GTK).
+    pub fn ensure_stylesheet_provider(&self) -> CssProvider {
+        self.stylesheet_provider.borrow_mut().get_or_insert_with(CssProvider::new).clone()
     }
 }

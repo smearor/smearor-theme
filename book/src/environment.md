@@ -16,6 +16,8 @@ One variable per writable property - the property's D-Bus name in
 | `IO_SMEAROR_STYLE_COLOR_SCHEME` | `default`/`prefer-light`/`prefer-dark`/`force-light`/`force-dark` | `prefer-dark` |
 | `IO_SMEAROR_STYLE_THEME_NAME` | theme name; empty string resets | `Adwaita-dark` |
 | `IO_SMEAROR_STYLE_NAMED_COLORS` | `name=color;name2=color2`; empty clears all overrides | `accent_color=#dc0073` |
+| `IO_SMEAROR_STYLE_STYLESHEET` | inline CSS text; empty removes the stylesheet | `.box { background: #202020; }` |
+| `IO_SMEAROR_STYLE_MODE` | `none`/`fixed`/`remember`/`follow` | `follow` |
 
 The read-only `KnownColorNames`/`SupportedProperties` have no variable -
 they describe the live backend and cannot be pre-seeded.

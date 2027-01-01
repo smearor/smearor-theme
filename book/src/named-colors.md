@@ -21,7 +21,7 @@ chained definitions (`@define-color a @b`) and `color-mix()` expressions
 referencing the overridden names recompute automatically.
 
 <figure class="diagram">
-  <img src="img/named-color-cascade.svg" alt="One override emits @define-color and a :root custom property into the USER-priority provider; one reload re-resolves @name and var(--name) consumers alike">
+  <img src="img/named-color-cascade.svg" alt="One override emits @define-color and a :root custom property into the USER + 2 provider, above the pushed stylesheet at USER + 1; one reload re-resolves @name and var(--name) consumers alike">
   <figcaption>one provider reload re-resolves both consumer kinds across the whole app</figcaption>
 </figure>
 

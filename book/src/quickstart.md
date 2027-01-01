@@ -1,8 +1,9 @@
 # Quick Start
 
 This page wires `smearor-theme` into a GTK4 application: one control
-object with a `USER`-priority CSS provider, one service serving the
-D-Bus contract.
+object with two stacked CSS providers above `USER` (stylesheet at
+`USER + 1`, named-color overrides at `USER + 2`), one service serving
+the D-Bus contract.
 
 ## Add the crates
 

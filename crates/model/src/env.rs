@@ -18,3 +18,11 @@ pub const IO_SMEAROR_STYLE_THEME_NAME: &str = "IO_SMEAROR_STYLE_THEME_NAME";
 /// `NamedColors` (a{ss}) - [`crate::NamedColors`]'s `Display` form:
 /// `name=color;name2=color2`; an empty value clears all overrides.
 pub const IO_SMEAROR_STYLE_NAMED_COLORS: &str = "IO_SMEAROR_STYLE_NAMED_COLORS";
+
+/// `Stylesheet` (s) - inline CSS text; an empty value removes the
+/// stylesheet.
+pub const IO_SMEAROR_STYLE_STYLESHEET: &str = "IO_SMEAROR_STYLE_STYLESHEET";
+
+/// `StyleMode` (s) - [`crate::StyleMode`]'s `Display` form:
+/// `"none"`, `"fixed"`, `"remember"` or `"follow"`.
+pub const IO_SMEAROR_STYLE_MODE: &str = "IO_SMEAROR_STYLE_MODE";

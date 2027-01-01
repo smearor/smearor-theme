@@ -7,9 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `io.smearor.Style1` gained two properties: `Stylesheet` (s,
+  readwrite - inline CSS for a dedicated `CssProvider`; `''` removes
+  it) and `StyleMode` (s, readwrite - `none`/`fixed`/`remember`/
+  `follow`; the daemon's declared rollout participation, held as
+  meta-state with no rendering side effect). Both come with the
+  `Set*`/`Get*` method pair and a `IO_SMEAROR_STYLE_*` variable
+  (`IO_SMEAROR_STYLE_STYLESHEET`, `IO_SMEAROR_STYLE_MODE`).
+- `smearor-theme-model`: `StyleMode` enum (`FromStr`/`Display` in the
+  contract vocabulary, serde, `glib::Enum` under `glib`),
+  `StyleProperty::{Stylesheet, StyleMode}` variants,
+  `StyleConfig::{stylesheet, style_mode}` fields and
+  `StyleCapabilities::{STYLESHEET, STYLE_MODE}` flags.
+- `smearor-theme`: `stylesheet`/`style-mode` GObject properties on
+  `ThemeControl` plus matching `StyleBackend` getters/setters; the
+  `Stylesheet` provider installs lazily on the default display.
+
 ### Fixed
 
 ### Changed
+
+- **Breaking**: the named-color overrides provider moved from `USER`
+  to `USER + 2`, with the new stylesheet provider at `USER + 1` -
+  daemon-pushed `@define-color`/`:root` rules now beat a pushed
+  stylesheet's `:root` custom properties while its concrete rules
+  still outrank theme/application CSS.
+
+
 
 - Split the wire vocabulary into `smearor-theme-model` (pure `std` at the
   default feature set): the `property::*`/`env::*` name constants,

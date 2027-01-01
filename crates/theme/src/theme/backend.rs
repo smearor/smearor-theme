@@ -9,6 +9,7 @@ use smearor_theme_model::KnownColorNames;
 use smearor_theme_model::NamedColor;
 use smearor_theme_model::NamedColors;
 use smearor_theme_model::StyleCapabilities;
+use smearor_theme_model::StyleMode;
 use std::rc::Rc;
 
 /// The control is the full contract surface: every getter/setter pair
@@ -51,6 +52,22 @@ impl StyleBackend for ThemeControl {
 
     fn clear_named_colors(&self) {
         self.clear_named_colors();
+    }
+
+    fn stylesheet(&self) -> String {
+        self.stylesheet()
+    }
+
+    fn set_stylesheet(&self, css: &str) {
+        self.set_stylesheet(css.to_string());
+    }
+
+    fn style_mode(&self) -> StyleMode {
+        self.style_mode()
+    }
+
+    fn set_style_mode(&self, mode: StyleMode) {
+        self.set_style_mode(mode);
     }
 
     fn known_color_names(&self) -> KnownColorNames {

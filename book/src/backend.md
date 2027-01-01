@@ -37,6 +37,12 @@ pub trait StyleBackend: Debug {
 
     fn named_colors(&self) -> NamedColors { NamedColors::default() }
     fn set_named_colors(&self, _colors: NamedColors) -> bool { false }
+
+    fn stylesheet(&self) -> String { String::new() }
+    fn set_stylesheet(&self, _css: &str) {}
+
+    fn style_mode(&self) -> StyleMode { StyleMode::default() }
+    fn set_style_mode(&self, _mode: StyleMode) {}
     // …
 }
 ```

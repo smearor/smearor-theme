@@ -265,7 +265,7 @@ mod tests {
         assert!(interface.lookup_method("ClearNamedColors").is_some());
         // Always-declared, independent of the flags.
         assert!(interface.lookup_property("KnownColorNames").is_some());
-        for dropped in ["ColorScheme", "ThemeName"] {
+        for dropped in ["ColorScheme", "ThemeName", "Stylesheet", "StyleMode"] {
             assert!(interface.lookup_property(dropped).is_none(), "{dropped} should be filtered");
             assert!(interface.lookup_method(&format!("Set{dropped}")).is_none());
             assert!(interface.lookup_method(&format!("Get{dropped}")).is_none());

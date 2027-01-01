@@ -16,6 +16,14 @@ pub const THEME_NAME: DBusPropertyName<'static> = DBusPropertyName::new("ThemeNa
 /// `NamedColors` (a{ss}) - `name -> CSS color` overrides.
 pub const NAMED_COLORS: DBusPropertyName<'static> = DBusPropertyName::new("NamedColors");
 
+/// `Stylesheet` (s) - inline CSS loaded into a dedicated provider
+/// below the named-color overrides; an empty value removes it.
+pub const STYLESHEET: DBusPropertyName<'static> = DBusPropertyName::new("Stylesheet");
+
+/// `StyleMode` (s) - [`crate::StyleMode`]'s `Display` form:
+/// `"none"`, `"fixed"`, `"remember"` or `"follow"`.
+pub const STYLE_MODE: DBusPropertyName<'static> = DBusPropertyName::new("StyleMode");
+
 /// `KnownColorNames` (as) - the named-color keys the backend honors;
 /// read-only.
 pub const KNOWN_COLOR_NAMES: DBusPropertyName<'static> = DBusPropertyName::new("KnownColorNames");

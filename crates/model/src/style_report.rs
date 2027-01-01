@@ -33,7 +33,11 @@ impl StyleReport {
         match property {
             StyleProperty::KnownColorNames(names) => self.known_color_names = names.into_vec(),
             StyleProperty::SupportedProperties(names) => self.supported_properties = names.into_vec(),
-            StyleProperty::ColorScheme(_) | StyleProperty::ThemeName(_) | StyleProperty::NamedColors(_) => {}
+            StyleProperty::ColorScheme(_)
+            | StyleProperty::ThemeName(_)
+            | StyleProperty::NamedColors(_)
+            | StyleProperty::Stylesheet(_)
+            | StyleProperty::StyleMode(_) => {}
         }
     }
 }

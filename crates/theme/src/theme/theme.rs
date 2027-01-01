@@ -5,6 +5,7 @@ use gtk4::STYLE_PROVIDER_PRIORITY_USER;
 use gtk4::Settings;
 use gtk4::gdk::Display;
 use gtk4::style_context_add_provider_for_display;
+use gtk4::style_context_remove_provider_for_display;
 use gtk4::subclass::prelude::*;
 use smearor_commons_color::Color;
 use smearor_commons_color::NamedColor;
@@ -13,6 +14,16 @@ use std::collections::BTreeMap;
 use std::str::FromStr;
 use thiserror::Error;
 use tracing::warn;
+
+/// The stylesheet provider's priority: above `USER` so pushed theme
+/// CSS outranks the application's own user stylesheets, but below the
+/// named-color overrides.
+const STYLESHEET_PROVIDER_PRIORITY: u32 = STYLE_PROVIDER_PRIORITY_USER + 1;
+
+/// The named-color overrides' provider priority: above the
+/// stylesheet, so daemon-pushed `@define-color`/`:root` rules beat
+/// the stylesheet's custom properties.
+const OVERRIDES_PROVIDER_PRIORITY: u32 = STYLE_PROVIDER_PRIORITY_USER + 2;
 
 /// Errors reported by [`ThemeControl`].
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -31,8 +42,10 @@ pub enum ThemeError {
 }
 
 glib::wrapper! {
-    /// Live theme control: named-color overrides, color scheme and theme
-    /// name applied through a single `USER`-priority `Gtk.CssProvider`.
+    /// Live theme control: named-color overrides, color scheme, theme
+    /// name and a pushed stylesheet applied through two `Gtk.CssProvider`s -
+    /// the stylesheet at `USER + 1`, the named-color overrides at
+    /// `USER + 2`.
     ///
     /// Named colors are kept in a map; every change rebuilds one
     /// `@define-color` block and reloads the provider, so re-definitions
@@ -41,9 +54,10 @@ glib::wrapper! {
     /// override (or explicitly via [`Self::install`]) and stays for the
     /// control's lifetime.
     ///
-    /// State lives in GObject properties - `color-scheme`, `theme-name`
-    /// and `named-colors` - so `notify` consumers (the
-    /// `io.smearor.Style1` D-Bus service) observe every change.
+    /// State lives in GObject properties - `color-scheme`, `theme-name`,
+    /// `named-colors`, `stylesheet` and `style-mode` - so `notify`
+    /// consumers (the `io.smearor.Style1` D-Bus service) observe every
+    /// change.
     pub struct ThemeControl(ObjectSubclass<ThemeControlImpl>);
 }
 
@@ -54,13 +68,27 @@ impl ThemeControl {
         Object::new()
     }
 
-    /// Installs the provider on `display` eagerly; otherwise the first
-    /// named-color change installs it on the default display.
+    /// Installs the providers on `display` eagerly: the named-color
+    /// overrides at `USER + 2` always, the stylesheet provider at
+    /// `USER + 1` when a stylesheet is loaded. Otherwise the first
+    /// named-color/stylesheet change installs on the default display.
     pub fn install(&self, display: &Display) {
         if self.imp().installed.replace(true) {
             return;
         }
-        style_context_add_provider_for_display(display, &self.imp().ensure_provider(), STYLE_PROVIDER_PRIORITY_USER);
+        style_context_add_provider_for_display(display, &self.imp().ensure_provider(), OVERRIDES_PROVIDER_PRIORITY);
+        self.install_stylesheet_provider(display);
+    }
+
+    /// Adds the stylesheet provider to `display` at
+    /// `USER + 1` - a no-op while `stylesheet` is empty or already
+    /// installed.
+    fn install_stylesheet_provider(&self, display: &Display) {
+        let imp = self.imp();
+        if imp.stylesheet.borrow().is_empty() || imp.stylesheet_installed.replace(true) {
+            return;
+        }
+        style_context_add_provider_for_display(display, &imp.ensure_stylesheet_provider(), STYLESHEET_PROVIDER_PRIORITY);
     }
 
     /// Pushes `scheme` to the style manager or settings; the property's
@@ -81,6 +109,29 @@ impl ThemeControl {
     pub(crate) fn apply_theme_name(&self, name: Option<&str>) {
         if let Some(settings) = Settings::default() {
             settings.set_gtk_theme_name(name);
+        }
+    }
+
+    /// Loads `css` into the stylesheet provider - the `stylesheet`
+    /// property's application side effect, split out for the pspec
+    /// setter. The provider installs lazily on the default display;
+    /// `""` removes it entirely.
+    pub(crate) fn apply_stylesheet(&self, css: &str) {
+        let imp = self.imp();
+        if css.is_empty() {
+            if imp.stylesheet_installed.replace(false)
+                && let Some(display) = Display::default()
+                && let Some(provider) = imp.stylesheet_provider.borrow().as_ref()
+            {
+                style_context_remove_provider_for_display(&display, provider);
+            }
+            return;
+        }
+        if let Some(display) = Display::default() {
+            self.install_stylesheet_provider(&display);
+        }
+        if imp.stylesheet_installed.get() {
+            imp.ensure_stylesheet_provider().load_from_string(css);
         }
     }
 

@@ -12,6 +12,7 @@ use smearor_theme::StyleBackend;
 use smearor_theme::theme::property_name;
 use smearor_theme_model::ColorScheme;
 use smearor_theme_model::NamedColors;
+use smearor_theme_model::StyleMode;
 use smearor_theme_model::env;
 use smearor_theme_model::property;
 use std::collections::BTreeMap;
@@ -33,6 +34,12 @@ pub(crate) enum StyleProperty {
     /// `NamedColors` (a{ss}, readwrite) - `name -> CSS color` overrides;
     /// setting replaces the whole map.
     NamedColors,
+    /// `Stylesheet` (s, readwrite) - inline CSS for the backend's
+    /// dedicated provider; the empty string removes it.
+    Stylesheet,
+    /// `StyleMode` (s, readwrite) - `none`, `fixed`, `remember` or
+    /// `follow`; the declared rollout participation.
+    StyleMode,
     /// `KnownColorNames` (as, read-only) - the named-color slots the
     /// backend honors; reports the vocabulary, never writable.
     KnownColorNames,
@@ -48,6 +55,8 @@ impl StyleProperty {
         Self::ColorScheme,
         Self::ThemeName,
         Self::NamedColors,
+        Self::Stylesheet,
+        Self::StyleMode,
         Self::KnownColorNames,
         Self::SupportedProperties,
     ];
@@ -58,6 +67,8 @@ impl StyleProperty {
             Self::ColorScheme => property::COLOR_SCHEME,
             Self::ThemeName => property::THEME_NAME,
             Self::NamedColors => property::NAMED_COLORS,
+            Self::Stylesheet => property::STYLESHEET,
+            Self::StyleMode => property::STYLE_MODE,
             Self::KnownColorNames => property::KNOWN_COLOR_NAMES,
             Self::SupportedProperties => property::SUPPORTED_PROPERTIES,
         }
@@ -79,6 +90,8 @@ impl StyleProperty {
             Self::ColorScheme => property_name::COLOR_SCHEME,
             Self::ThemeName => property_name::THEME_NAME,
             Self::NamedColors => property_name::NAMED_COLORS,
+            Self::Stylesheet => property_name::STYLESHEET,
+            Self::StyleMode => property_name::STYLE_MODE,
             Self::KnownColorNames => property_name::KNOWN_COLOR_NAMES,
             Self::SupportedProperties => property_name::SUPPORTED_PROPERTIES,
         }
@@ -94,6 +107,8 @@ impl StyleProperty {
             Self::ColorScheme => env::IO_SMEAROR_STYLE_COLOR_SCHEME,
             Self::ThemeName => env::IO_SMEAROR_STYLE_THEME_NAME,
             Self::NamedColors => env::IO_SMEAROR_STYLE_NAMED_COLORS,
+            Self::Stylesheet => env::IO_SMEAROR_STYLE_STYLESHEET,
+            Self::StyleMode => env::IO_SMEAROR_STYLE_MODE,
             Self::KnownColorNames => "",
             Self::SupportedProperties => "",
         }
@@ -110,6 +125,8 @@ impl StyleProperty {
             Self::ColorScheme => ColorScheme::from_str(raw).ok()?.to_string().to_variant(),
             Self::ThemeName => raw.to_variant(),
             Self::NamedColors => parse_env_named_colors(raw)?.to_variant(),
+            Self::Stylesheet => raw.to_variant(),
+            Self::StyleMode => StyleMode::from_str(raw).ok()?.to_string().to_variant(),
             Self::KnownColorNames | Self::SupportedProperties => return None,
         })
     }
@@ -123,6 +140,8 @@ impl StyleProperty {
             Self::ColorScheme => backend.color_scheme().to_string().to_variant(),
             Self::ThemeName => backend.theme_name().to_variant(),
             Self::NamedColors => backend.named_colors().as_map().to_variant(),
+            Self::Stylesheet => backend.stylesheet().to_variant(),
+            Self::StyleMode => backend.style_mode().to_string().to_variant(),
             Self::KnownColorNames => backend.known_color_names().as_slice().to_vec().to_variant(),
             Self::SupportedProperties => backend
                 .capabilities()
@@ -157,6 +176,17 @@ impl StyleProperty {
             Self::NamedColors => value
                 .get::<BTreeMap<NamedColor, String>>()
                 .is_some_and(|map| backend.set_named_colors(NamedColors::from(map))),
+            Self::Stylesheet => value.get::<String>().is_some_and(|css| {
+                backend.set_stylesheet(&css);
+                true
+            }),
+            Self::StyleMode => value.get::<String>().is_some_and(|v| {
+                let Ok(mode) = v.parse::<StyleMode>() else {
+                    return false;
+                };
+                backend.set_style_mode(mode);
+                true
+            }),
         }
     }
 }
@@ -204,6 +234,8 @@ mod tests {
         assert_eq!(StyleProperty::from_str("ColorScheme"), Ok(StyleProperty::ColorScheme));
         assert_eq!(StyleProperty::from_str("ThemeName"), Ok(StyleProperty::ThemeName));
         assert_eq!(StyleProperty::from_str("NamedColors"), Ok(StyleProperty::NamedColors));
+        assert_eq!(StyleProperty::from_str("Stylesheet"), Ok(StyleProperty::Stylesheet));
+        assert_eq!(StyleProperty::from_str("StyleMode"), Ok(StyleProperty::StyleMode));
         assert_eq!(StyleProperty::from_str("KnownColorNames"), Ok(StyleProperty::KnownColorNames));
     }
 
@@ -228,6 +260,9 @@ mod tests {
             ("IO_SMEAROR_STYLE_THEME_NAME", "Adwaita-dark"),
             ("IO_SMEAROR_STYLE_NAMED_COLORS", "window_bg_color=#202020;accent_color=#dc0073"),
             ("IO_SMEAROR_STYLE_NAMED_COLORS", ""),
+            ("IO_SMEAROR_STYLE_STYLESHEET", "window { background: black; }"),
+            ("IO_SMEAROR_STYLE_STYLESHEET", ""),
+            ("IO_SMEAROR_STYLE_MODE", "remember"),
         ];
         for (env_name, raw) in samples {
             let property = StyleProperty::ALL
@@ -240,6 +275,7 @@ mod tests {
             assert!(StyleProperty::ColorScheme.parse_env(bad).is_none());
         }
         assert!(StyleProperty::NamedColors.parse_env("no-separator").is_none());
+        assert!(StyleProperty::StyleMode.parse_env("auto").is_none());
         assert!(StyleProperty::KnownColorNames.parse_env("accent_color").is_none());
     }
 }
