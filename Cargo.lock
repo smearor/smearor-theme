@@ -1384,6 +1384,7 @@ source = "git+https://github.com/smearor/smearor-commons.git#6926d1d75f9c47cc859
 dependencies = [
  "glib",
  "gtk4",
+ "schemars",
  "serde",
  "thiserror",
 ]

@@ -13,7 +13,7 @@ readme = "../../README.md"
 [features]
 # schema / transport
 async-graphql = ["dep:async-graphql"]
-schemars = ["dep:schemars"]
+schemars = ["dep:schemars", "smearor-commons-color/schemars"]
 zbus = ["dep:zbus", "dep:smearor-commons-dbus", "smearor-commons-contract/zbus"]
 
 # ui / backend
